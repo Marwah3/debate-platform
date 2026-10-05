@@ -43,7 +43,7 @@ Secara umum, kegiatan debat dibagi menjadi dua kelompok besar berdasarkan tujuan
   * Debat Akademik: Dilakukan oleh ilmuwan atau peneliti untuk membedah persoalan ilmiah berdasarkan data.
 - Debat Pendidikan (Educational Debate): Debat ini digunakan sebagai sarana e-learning dan pengembangan keterampilan berpikir kritis pelajar/mahasiswa.
   * Debat Kelas: Dilakukan dalam proses pembelajaran di sekolah atau kampus untuk melatih pemahaman materi.
-  * Debat Kompetitif: Debat dengan aturan, batasan waktu, and sistem penilaian tertentu yang diperlombakan antar-institusi pendidikan.
+  * Debat Kompetitif: Debat dengan aturan, batasan waktu, dan sistem penilaian tertentu yang diperlombakan antar-institusi pendidikan.
   * Debat Eksibisi: Debat yang bertujuan memberi edukasi atau hiburan kepada publik.
 ---SUBBAB---
 3. Mengenal Format Debat Kompetitif Global
@@ -115,7 +115,7 @@ Dalam setiap kebijakan atau fenomena, tidak ada yang 100% sempurna. Selalu ada p
 - Hak Dasar Kehidupan adalah Prioritas Mutlak: Menyelamatkan nyawa atau mempertahankan hak dasar esensial manusia selalu lebih tinggi bobotnya daripada sekadar kerugian finansial atau kenyamanan.
 Contoh Mosi: "Di masa krisis, Dewan ini lebih memilih memberikan bantuan keuangan langsung kepada individu daripada kepada perusahaan."
 - Timbangan Tim Pro: Menggunakan prinsip Hak Dasar. Memprioritaskan individu karena bantuan ini menjadi jaring pengaman agar mereka bisa makan dan bertahan hidup hari itu juga. Nyawa lebih penting daripada kerugian bisnis.
-- Timbangan Tim Kontra: Menggunakan prinsip Dampak Umum. Memprioritaskan perusahaan karena jika perusahaan diselamatkan, mereka tidak akan memecat karyawannya. Mengamankan perputaran roda ekonomi secara keseluruhan akan menyehindari kemiskinan lebih banyak individu dalam jangka panjang, daripada sekadar bantuan tunai yang akan habis dalam sebulan.`,
+- Timbangan Tim Kontra: Menggunakan prinsip Dampak Umum. Memprioritaskan perusahaan karena jika perusahaan diselamatkan, mereka tidak akan memecat karyawannya. Mengamankan perputaran roda ekonomi secara keseluruhan akan menyejahterakan lebih banyak individu dalam jangka panjang, daripada sekadar bantuan tunai yang akan habis dalam sebulan.`,
     },
   });
 
@@ -188,7 +188,7 @@ Contoh Kasus POI: Mosi: "Dewan ini akan menyerahkan kewenangan evaluasi guru kep
       konten_materi: `Dalam sebuah perdebatan, memiliki gagasan yang cemerlang belumlah cukup jika Anda tidak tahu cara melindunginya dari kecacatan berpikir. Bab terakhir ini akan membekali Anda dengan kemampuan mendeteksi "jebakan logika" lawan, sekaligus mengajak Anda memahami perdebatan dari kacamata seorang juri profesional agar setiap argumen yang Anda sampaikan tepat sasaran.
 ---SUBBAB---
 1. Memahami Kesesatan Pikir (Logical Fallacy)
-Kesesatan pikir atau logical fallacy adalah tipe argumen yang sekilas terlihat meyakinkan dan benar, namun sebenarnya mengandung kecacatan atau kesalahan fatal dalam penalarannya. Karakteristik utama dari logical fallacy adalah adanya kesalahan logika yang appliable ke dalam argumen, sehingga memberikan kesan "menipu". Memahami sesat pikir adalah kunci untuk menjatuhkan argumen lawan secara elegan tanpa perlu bersusah payah menciptakan teori baru.
+Kesesatan pikir atau logical fallacy adalah tipe argumen yang sekilas terlihat meyakinkan dan benar, namun sebenarnya mengandung kecacatan atau kesalahan fatal dalam penalarannya. Karakteristik utama dari logical fallacy adalah adanya kesalahan logika yang diaplikasikan ke dalam argumen, sehingga memberikan kesan "menipu". Memahami sesat pikir adalah kunci untuk menjatuhkan argumen lawan secara elegan tanpa perlu bersusah payah menciptakan teori baru.
 ---SUBBAB---
 2. Jenis-Jenis Kesesatan Pikir yang Sering Terjadi
 Ada banyak jebakan logika yang sering tidak disadari oleh pendebat, baik pemula maupun tingkat lanjut. Berikut adalah beberapa yang paling umum:

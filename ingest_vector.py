@@ -51,6 +51,9 @@ for index, chunk in enumerate(chunks):
     metadatas_list.append({"source": word_file_path, "chunk_index": index})
     ids_list.append(f"id_chunk_{index}")
 
+# Hapus chunk lama dari sumber yang sama agar hasil ingest tidak bercampur antarversi.
+collection.delete(where={"source": word_file_path})
+
 # Push sekaligus ke Chroma DB
 collection.add(
     documents=documents_list,
