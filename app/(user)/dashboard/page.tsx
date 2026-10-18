@@ -30,36 +30,24 @@ export default function DashboardPage() {
   const itemsPerPage = 4;
 
   useEffect(() => {
-    const session = localStorage.getItem('user_session');
-    
-    if (!session) {
-      alert('Akses ditolak! Silakan masuk ke akun Anda terlebih dahulu.');
-      window.location.href = '/login';
-      return;
-    }
-
-    const loggedInUser = JSON.parse(session);
-
-    // SATPAM ROUTE GUARD: Proteksi Khusus Admin
-    const userRole = String(loggedInUser.role || '').toLowerCase();
-    if (userRole === 'admin') {
-      router.replace('/admin/dashboard');
-      return;
-    }
-
     const fetchDataDasbor = async () => {
       try {
         setLoading(true);
-        
+        const sessionResponse = await fetch('/api/auth/session', { cache: 'no-store' });
+        const session = await sessionResponse.json();
+        if (!session.authenticated) {
+          router.replace('/login');
+          return;
+        }
         // Fetch User Data
-        const resUser = await fetch(`/api/user?id_user=${loggedInUser.id_user}`);
+        const resUser = await fetch('/api/user', { cache: 'no-store' });
         const resUserData = await resUser.json();
         if (resUserData.success) {
           setUserData(resUserData.data);
         }
 
         // Fetch Modul + Status Kuis User Specific
-        const resModul = await fetch(`/api/modul?id_user=${loggedInUser.id_user}`);
+        const resModul = await fetch('/api/modul', { cache: 'no-store' });
         const resModulData = await resModul.json();
         if (resModulData.success) {
           const sorted = [...resModulData.data].sort((a: any, b: any) => a.urutan - b.urutan);
@@ -98,8 +86,9 @@ export default function DashboardPage() {
   // Logout
   const handleLogout = () => {
     if (confirm('Apakah Anda yakin ingin keluar dari dashboard?')) {
-      localStorage.removeItem('user_session');
-      window.location.href = '/';
+      void fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
+        window.location.href = '/';
+      });
     }
   };
 

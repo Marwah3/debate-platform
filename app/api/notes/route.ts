@@ -1,21 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAuthenticatedUser } from '@/lib/auth';
 
 // 1. [GET] Mengambil seluruh catatan milik user tertentu
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const id_user = searchParams.get('id_user');
-
-    if (!id_user || id_user === 'undefined' || id_user === 'null') {
-      return NextResponse.json({ error: 'ID User tidak valid atau kosong' }, { status: 400 });
-    }
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
 
     // Pemanggilan objek 'notes' kini aman dan dikenali oleh TypeScript
     const kumpulanCatatan = await prisma.notes.findMany({
-      where: { 
-        id_user: Number(id_user) 
-      },
+      where: { id_user: user.id_user },
       orderBy: { 
         created_at: 'desc' 
       },
@@ -31,12 +26,11 @@ export async function GET(request: Request) {
 // 2. [POST] Menyimpan catatan baru ke database
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { id_user, judul_catatan, isi_catatan } = body;
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
 
-    if (!id_user) {
-      return NextResponse.json({ error: 'Gagal menyimpan: ID User kosong.' }, { status: 400 });
-    }
+    const body = await request.json();
+    const { judul_catatan, isi_catatan } = body;
     if (!judul_catatan?.trim() || !isi_catatan?.trim()) {
       return NextResponse.json({ error: 'Judul dan isi catatan wajib diisi.' }, { status: 400 });
     }
@@ -44,7 +38,7 @@ export async function POST(request: Request) {
     // Eksekusi insert langsung ke tabel notes menggunakan skema relasi baru
     const catatanBaru = await prisma.notes.create({
       data: {
-        id_user: Number(id_user),
+        id_user: user.id_user,
         judul_catatan: judul_catatan.trim(),
         isi_catatan: isi_catatan.trim(),
       },
@@ -60,18 +54,21 @@ export async function POST(request: Request) {
 // 3. [DELETE] Menghapus catatan
 export async function DELETE(request: Request) {
   try {
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
+
     const { searchParams } = new URL(request.url);
     const id_note = searchParams.get('id_note');
 
-    if (!id_note) {
+    const noteId = Number(id_note);
+    if (!Number.isInteger(noteId) || noteId < 1) {
       return NextResponse.json({ error: 'ID Note diperlukan' }, { status: 400 });
     }
 
-    await prisma.notes.delete({
-      where: { 
-        id_note: Number(id_note) 
-      },
+    const result = await prisma.notes.deleteMany({
+      where: { id_note: noteId, id_user: user.id_user },
     });
+    if (result.count === 0) return NextResponse.json({ error: 'Catatan tidak ditemukan.' }, { status: 404 });
 
     return NextResponse.json({ success: true, message: 'Catatan berhasil dihapus' }, { status: 200 });
   } catch (error: any) {

@@ -1,11 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { normalizeImageUrl } from '@/lib/imageUrl';
+import { getAdminUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 // POST: Menambah data (Stats, Berita, Prestasi, Lomba)
 export async function POST(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const { type, payload } = body;
@@ -195,6 +200,10 @@ export async function POST(request: Request) {
 
 // DELETE: Menghapus data (Berita, Prestasi, Lomba)
 export async function DELETE(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const type = searchParams.get('type');

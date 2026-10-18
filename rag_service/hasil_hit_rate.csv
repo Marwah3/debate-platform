@@ -1,0 +1,3 @@
+﻿collection,model,query_count,hits_at_2,hit_rate_at_2,hits_at_3,hit_rate_at_3,hits_at_4,hit_rate_at_4
+pedoman_debat_arel,all-MiniLM-L6-v2,10,0,0.0,0,0.0,0,0.0
+pedoman_debat_arel_multi,sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2,10,0,0.0,0,0.0,0,0.0

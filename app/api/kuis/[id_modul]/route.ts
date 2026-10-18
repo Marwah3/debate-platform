@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAuthenticatedUser } from '@/lib/auth';
 
 // Helper Function: Kalkulasi Level Berdasarkan Total XP (Level 1 - 10)
 function calculateLevel(totalXp: number): number {
@@ -24,13 +25,14 @@ export async function GET(
     const unwrappedParams = await params;
     const idModulNum = Number(unwrappedParams?.id_modul);
 
-    if (isNaN(idModulNum)) {
-      return NextResponse.json({ error: 'ID Modul tidak valid' }, { status: 400 });
+    if (!Number.isInteger(idModulNum) || idModulNum < 1) {
+      return NextResponse.json({ error: 'ID Modul tidak valid.' }, { status: 400 });
     }
 
     // Ambil semua bank soal kuis yang terikat dengan ID Modul ini
     const bankSoal = await prisma.quizzes.findMany({
       where: { id_modul: idModulNum },
+      select: { id_quiz: true, id_modul: true, pertanyaan: true },
     });
 
     return NextResponse.json({ success: true, data: bankSoal }, { status: 200 });
@@ -49,106 +51,104 @@ export async function POST(
     const unwrappedParams = await params;
     const idModulNum = Number(unwrappedParams?.id_modul);
     
-    // Ambil data skor dan id_user yang dikirim oleh frontend kuis
-    const { skor, id_user } = await request.json();
-
-    if (!id_user || isNaN(idModulNum)) {
-      return NextResponse.json({ error: 'Data evaluasi kompetensi tidak lengkap' }, { status: 400 });
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
+    if (!Number.isInteger(idModulNum) || idModulNum < 1) {
+      return NextResponse.json({ error: 'ID Modul tidak valid.' }, { status: 400 });
     }
 
-    const userIdNum = Number(id_user);
-    const skorNum = Number(skor) || 0;
-    const isLulus = skorNum >= 70; // Standar kelulusan minimum 70
+    const currentModule = await prisma.moduls.findUnique({ where: { id_modul: idModulNum } });
+    if (!currentModule) return NextResponse.json({ error: 'Modul tidak ditemukan.' }, { status: 404 });
+    if (currentModule.status_lock) return NextResponse.json({ error: 'Modul ini masih terkunci.' }, { status: 403 });
 
-    let xpBonus = 0;
-    let isRepeatCompletion = false;
+    const body = await request.json() as { jawaban?: unknown };
+    if (!Array.isArray(body.jawaban)) {
+      return NextResponse.json({ error: 'Daftar jawaban tidak valid.' }, { status: 400 });
+    }
 
-    // Evaluasi Kelulusan
-    if (isLulus) {
-      // A. UNLOCK MODUL SELANJUTNYA: Cari urutan modul saat ini
-      const currentModul = await prisma.moduls.findUnique({
-        where: { id_modul: idModulNum }
+    const questions = await prisma.quizzes.findMany({
+      where: { id_modul: idModulNum },
+      select: { id_quiz: true, pertanyaan: true, kunci_jawaban: true },
+    });
+    if (questions.length === 0) {
+      return NextResponse.json({ error: 'Kuis untuk modul ini belum tersedia.' }, { status: 404 });
+    }
+
+    const questionIds = new Set(questions.map((question) => question.id_quiz));
+    const answers = new Map<number, string>();
+    for (const entry of body.jawaban as unknown[]) {
+      if (!entry || typeof entry !== 'object') {
+        return NextResponse.json({ error: 'Format jawaban tidak valid.' }, { status: 400 });
+      }
+      const answer = entry as { kuisId?: unknown; jawabanUser?: unknown };
+      const questionId = Number(answer.kuisId);
+      if (!Number.isInteger(questionId) || !questionIds.has(questionId) || answers.has(questionId) || typeof answer.jawabanUser !== 'string') {
+        return NextResponse.json({ error: 'Jawaban mengandung ID soal duplikat atau tidak valid.' }, { status: 400 });
+      }
+      answers.set(questionId, answer.jawabanUser.trim().toUpperCase());
+    }
+    if (answers.size !== questions.length) {
+      return NextResponse.json({ error: 'Semua soal wajib dijawab tepat satu kali.' }, { status: 400 });
+    }
+
+    const results = questions.map((question) => {
+      const correctAnswer = question.kunci_jawaban.trim().toUpperCase();
+      const selectedAnswer = answers.get(question.id_quiz) || '';
+      const options = question.pertanyaan.split('|').slice(1).map((option) => option.trim().charAt(0).toUpperCase());
+      if (!options.includes(selectedAnswer)) throw new Error(`Pilihan soal ${question.id_quiz} tidak valid.`);
+      return { kuisId: question.id_quiz, isCorrect: selectedAnswer === correctAnswer, correctAnswer };
+    });
+    const skorNum = Math.round((results.filter((result) => result.isCorrect).length / questions.length) * 100);
+    const isLulus = skorNum >= 70;
+    const userIdNum = user.id_user;
+
+    const xpBonus = await prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT id_user FROM users WHERE id_user = ${userIdNum} FOR UPDATE`;
+      const previousPass = await transaction.log_kuis.findFirst({
+        where: { id_user: userIdNum, id_modul: idModulNum, is_lulus: true },
+        select: { id_log: true },
+      });
+      const earnedXp = isLulus && !previousPass ? 50 : 0;
+
+      await transaction.log_kuis.create({
+        data: {
+          id_user: userIdNum,
+          id_modul: idModulNum,
+          nilai: skorNum,
+          is_lulus: isLulus,
+          xp_diperoleh: earnedXp,
+        },
       });
 
-      if (currentModul) {
-        const urutanBerikutnya = (currentModul.urutan ?? 0) + 1;
-
-        // Ubah status_lock modul berikutnya menjadi false
-        await prisma.moduls.updateMany({
-          where: { urutan: urutanBerikutnya },
-          data: { status_lock: false }
+      if (isLulus) {
+        await transaction.moduls.updateMany({
+          where: { urutan: (currentModule.urutan ?? 0) + 1 },
+          data: { status_lock: false },
         });
       }
 
-      // B. CEK PROTEKSI SPAM XP: Cek apakah user sudah PERNAH LULUS kuis modul ini sebelumnya
-      let existingLog: any = null;
-      try {
-        existingLog = await (prisma as any).log_kuis.findFirst({
-          where: {
-            id_user: userIdNum,
-            id_modul: idModulNum,
-            is_lulus: true,
-          }
+      if (earnedXp > 0) {
+        const updatedUser = await transaction.users.update({
+          where: { id_user: userIdNum },
+          data: { total_xp: { increment: earnedXp } },
+          select: { total_xp: true },
         });
-      } catch (err) {
-        console.warn("⚠️ Warning: log_kuis belum terdeteksi saat pengecekan riwayat.");
-      }
-
-      // C. HANYA BERIKAN XP JIKA PERTAMA KALI LULUS
-      if (!existingLog) {
-        xpBonus = 50; // Bonus +50 XP per modul yang baru lulus
-      } else {
-        isRepeatCompletion = true;
-      }
-
-      // D. CATAT KE TABEL LOG_KUIS
-      try {
-        await (prisma as any).log_kuis.create({
-          data: {
-            id_user: userIdNum,
-            id_modul: idModulNum,
-            nilai: skorNum,
-            is_lulus: true,
-            xp_diperoleh: xpBonus,
-          }
+        await transaction.users.update({
+          where: { id_user: userIdNum },
+          data: { current_level: calculateLevel(updatedUser.total_xp ?? 0) },
         });
-      } catch (err) {
-        console.warn("⚠️ Warning: Gagal membuat record di log_kuis.");
       }
+      return earnedXp;
+    });
 
-      // E. UPDATE GAMIFIKASI USER (TOTAL XP & CURRENT LEVEL) HANYA JIKA MENDAPAT XP BARU
-      if (xpBonus > 0) {
-        const userLama = await prisma.users.findUnique({ 
-          where: { id_user: userIdNum } 
-        });
-
-        if (userLama) {
-          const xpLama = userLama.total_xp || 0;
-          const totalXpBaru = xpLama + xpBonus; 
-          const levelBaru = calculateLevel(totalXpBaru);
-
-          await prisma.users.update({
-            where: { id_user: userIdNum },
-            data: {
-              total_xp: totalXpBaru,
-              current_level: levelBaru
-            }
-          });
-        }
-      }
-    }
-
-    return NextResponse.json({ 
-      success: true, 
+    return NextResponse.json({
+      success: true,
+      score: skorNum,
       is_lulus: isLulus,
       xp_diperoleh: xpBonus,
-      is_repeat: isRepeatCompletion,
-      message: isLulus 
-        ? (isRepeatCompletion 
-            ? 'Kuis selesai dikerjakan kembali! (XP tidak bertambah karena modul sudah pernah lulus).' 
-            : `Selamat! Kamu lulus kuis dan memperoleh +${xpBonus} XP!`)
-        : 'Nilai kuis belum memenuhi batas minimum kelulusan (70).'
-    }, { status: 200 });
+      is_repeat: isLulus && xpBonus === 0,
+      results,
+    });
 
   } catch (error: any) {
     console.error("❌ GAGAL MEMPROSES POST UNLOCK KUIS:", error.message || error);

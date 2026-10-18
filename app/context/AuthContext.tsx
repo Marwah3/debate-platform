@@ -4,9 +4,12 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 
 type User = {
+  id_user: number;
   username: string;
   email: string;
   role: string;
+  total_xp?: number | null;
+  current_level?: number | null;
 } | null;
 
 type AuthContextType = {
@@ -22,20 +25,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User>(null);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((data) => setUser(data.authenticated ? data.user : null))
+      .catch(() => setUser(null));
   }, []);
 
   const login = (userData: User) => {
     setUser(userData);
-    localStorage.setItem('user', JSON.stringify(userData));
   };
 
   const logout = () => {
     setUser(null);
-    localStorage.removeItem('user');
+    void fetch('/api/auth/logout', { method: 'POST' });
   };
 
   return (

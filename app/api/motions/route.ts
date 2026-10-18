@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAdminUser } from '@/lib/auth';
 
 // 1. [GET] Mengambil seluruh mosi dari database MySQL
 export async function GET() {
@@ -18,6 +19,10 @@ export async function GET() {
 
 // 2. [POST] Menyimpan mosi baru dari input Admin
 export async function POST(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const { teks, jenis, bahasa } = body;
@@ -45,6 +50,10 @@ export async function POST(request: Request) {
 
 // 3. [DELETE] Menghapus mosi berdasarkan ID parameter URL
 export async function DELETE(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

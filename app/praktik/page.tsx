@@ -3,10 +3,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 
-function FormattedFeedback({ text }: { text: string }) {
-  if (!text) return null;
+function FormattedFeedback({ text }: { text: unknown }) {
+  const feedbackText = typeof text === 'string' ? text : JSON.stringify(text, null, 2) || '';
+  if (!feedbackText) return null;
 
-  const blocks = text.split(/\n\s*\n/).filter((b) => b.trim() !== '');
+  const blocks = feedbackText.split(/\n\s*\n/).filter((b) => b.trim() !== '');
 
   const getStyleForTitle = (title: string) => {
     const lower = title.toLowerCase();
@@ -92,7 +93,6 @@ function FormattedFeedback({ text }: { text: string }) {
 }
 
 export default function RuangPraktikPage() {
-  const [userSession, setUserSession] = useState<any>(null);
   const [teksArgumen, setTeksArgumen] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingMosi, setLoadingMosi] = useState(true);
@@ -102,6 +102,7 @@ export default function RuangPraktikPage() {
   const [allMotions, setAllMotions] = useState<any[]>([]);
   const [mosiAktif, setMosiAktif] = useState<any>(null);
   const [bahasaPilihan, setBahasaPilihan] = useState<'id' | 'en' | 'ar'>('id');
+  const [sisiDipilih, setSisiDipilih] = useState<'pro' | 'kontra'>('pro');
   const [isListening, setIsListening] = useState(false);
 
   // Function untuk Mengacak Mosi Sesuai Bahasa
@@ -162,9 +163,6 @@ export default function RuangPraktikPage() {
   };
 
   useEffect(() => {
-    const session = localStorage.getItem('user_session');
-    if (session) setUserSession(JSON.parse(session));
-
     const fetchMotionsFromDb = async () => {
       try {
         setLoadingMosi(true);
@@ -209,9 +207,9 @@ export default function RuangPraktikPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id_user: userSession?.id_user || null,
           teks_argumen: teksArgumen,
           mosi: mosiAktif?.teks,
+          sisi: sisiDipilih,
           bahasa: bahasaPilihan
         })
       });
@@ -242,7 +240,9 @@ export default function RuangPraktikPage() {
     }
   }
 
-  const isLayak = (evalData.skor_AREL || 0) >= 50;
+  const isLayak = typeof evalData.is_layak === 'boolean'
+    ? evalData.is_layak
+    : (evalData.skor_AREL || 0) >= 70;
 
   return (
     <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] p-6 md:p-12 flex flex-col items-center">
@@ -331,6 +331,25 @@ export default function RuangPraktikPage() {
             >
               🎙️ {isListening ? 'Mendengarkan Suara...' : 'Mulai Bicara (Dikte Suara)'}
             </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-bold text-slate-700">Sisi argumen</span>
+            <div className="inline-flex rounded-lg border border-[#C8D8E8] bg-white p-1" role="group" aria-label="Pilih sisi argumen">
+              {(['pro', 'kontra'] as const).map((sisi) => (
+                <button
+                  key={sisi}
+                  type="button"
+                  aria-pressed={sisiDipilih === sisi}
+                  onClick={() => setSisiDipilih(sisi)}
+                  className={`rounded-md px-4 py-1.5 text-xs font-bold capitalize transition ${
+                    sisiDipilih === sisi ? 'bg-[#334F70] text-white' : 'text-[#334F70] hover:bg-[#C8D8E8]/50'
+                  }`}
+                >
+                  {sisi}
+                </button>
+              ))}
+            </div>
           </div>
 
           <textarea
@@ -440,6 +459,32 @@ export default function RuangPraktikPage() {
               <span>✨ Perolehan Pengalaman dari Sesi Latihan Ini:</span>
               <span className="font-black bg-[#334F70] text-white px-2.5 py-1 rounded-md">+{hasilEvaluasi.xp_diperoleh || 0} XP</span>
             </div>
+
+            {(evalData.analisis_struktur || evalData.analisis_substansi) && (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {evalData.analisis_struktur && (
+                  <section className="rounded-xl border border-[#C8D8E8] bg-[#F3F3F4] p-4 space-y-2">
+                    <h4 className="text-xs font-black uppercase text-[#334F70]">Analisis Struktur AREL</h4>
+                    <p className="text-sm leading-relaxed text-slate-700">{evalData.analisis_struktur}</p>
+                  </section>
+                )}
+                {evalData.analisis_substansi && (
+                  <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2">
+                    <h4 className="text-xs font-black uppercase text-amber-900">Analisis Substansi Mosi</h4>
+                    <p className="text-sm leading-relaxed text-slate-700">{evalData.analisis_substansi}</p>
+                  </section>
+                )}
+              </div>
+            )}
+
+            {Array.isArray(evalData.klaim_perlu_verifikasi) && evalData.klaim_perlu_verifikasi.length > 0 && (
+              <section className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-2">
+                <h4 className="text-xs font-black uppercase text-rose-900">Klaim yang Perlu Verifikasi Sumber</h4>
+                <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-700">
+                  {evalData.klaim_perlu_verifikasi.map((claim: string, index: number) => <li key={index}>{claim}</li>)}
+                </ul>
+              </section>
+            )}
 
             {/* Konten Ulasan AREL */}
             <div className="space-y-3">

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcrypt';
+import { createSession, isSessionSecretConfigured } from '@/lib/auth';
 
 export async function POST(request: Request) {
   try {
@@ -27,17 +28,27 @@ export async function POST(request: Request) {
       }, { status: 404 });
     }
 
-    // 3. Validasi password (Mendukung hash bcrypt maupun plaintext lama)
-    let isPasswordValid = false;
-    try {
-      isPasswordValid = await bcrypt.compare(password, user.password);
-    } catch {
-      isPasswordValid = false;
+    if (!isSessionSecretConfigured()) {
+      return NextResponse.json({ error: 'SESSION_SECRET belum dikonfigurasi dengan benar.' }, { status: 503 });
     }
 
-    if (!isPasswordValid && user.password !== password) {
+    const isBcryptHash = /^\$2[aby]\$/.test(user.password);
+    const isPasswordValid = isBcryptHash
+      ? await bcrypt.compare(password, user.password)
+      : user.password === password;
+
+    if (!isPasswordValid) {
       return NextResponse.json({ error: 'Password yang Anda masukkan salah' }, { status: 401 });
     }
+
+    if (!isBcryptHash) {
+      await prisma.users.update({
+        where: { id_user: user.id_user },
+        data: { password: await bcrypt.hash(password, 10) },
+      });
+    }
+
+    await createSession(user.id_user);
 
     // Login Sukses! Kirim data sesi beserta ROLE asli ke frontend
     return NextResponse.json({

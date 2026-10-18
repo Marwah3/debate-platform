@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAdminUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,10 @@ function toDateKey(date: Date) {
 }
 
 export async function GET() {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const startOfWeek = new Date();
     startOfWeek.setHours(0, 0, 0, 0);

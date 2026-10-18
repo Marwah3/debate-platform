@@ -18,18 +18,21 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
   const [jawabanTerpilih, setJawabanTerpilih] = useState<{ [key: number]: string }>({});
   const [skor, setSkor] = useState<number | null>(null);
   const [sudahSubmit, setSudahSubmit] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasilPerSoal, setHasilPerSoal] = useState<Record<number, { correctAnswer: string }>>({});
 
   useEffect(() => {
-    const session = localStorage.getItem('user_session');
-    if (!session) {
-      window.location.href = '/login';
-      return;
-    }
-
     if (!idModulUrl) return;
 
     const fetchKuisData = async () => {
       try {
+        const sessionResponse = await fetch('/api/auth/session', { cache: 'no-store' });
+        const session = await sessionResponse.json();
+        if (!session.authenticated) {
+          window.location.href = '/login';
+          return;
+        }
+
         setLoading(true);
         setErrorMsg('');
         const res = await fetch(`/api/kuis/${idModulUrl}`);
@@ -61,36 +64,36 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
   };
 
   const hitungNilai = async () => {
+    if (isSubmitting) return;
     if (Object.keys(jawabanTerpilih).length < questions.length) {
       alert("Harap jawab semua soal evaluasi bab terlebih dahulu!");
       return;
     }
-
-    let benar = 0;
-    questions.forEach((soal) => {
-      if (jawabanTerpilih[soal.id_quiz] === soal.kunci_jawaban) {
-        benar++;
-      }
-    });
-
-    const nilaiAkhir = Math.round((benar / questions.length) * 100);
-    setSkor(nilaiAkhir);
-    setSudahSubmit(true);
-
     try {
-      const session = localStorage.getItem('user_session');
-      const user = session ? JSON.parse(session) : null;
-
-      await fetch(`/api/kuis/${idModulUrl}`, {
+      setIsSubmitting(true);
+      const response = await fetch(`/api/kuis/${idModulUrl}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          skor: nilaiAkhir,
-          id_user: user?.id_user
+          jawaban: questions.map((question) => ({
+            kuisId: question.id_quiz,
+            jawabanUser: jawabanTerpilih[question.id_quiz],
+          })),
         })
       });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Gagal mengirim jawaban kuis.');
+      setSkor(result.score);
+      setHasilPerSoal(Object.fromEntries(result.results.map((item: { kuisId: number; correctAnswer: string }) => [
+        item.kuisId,
+        { correctAnswer: item.correctAnswer },
+      ])));
+      setSudahSubmit(true);
     } catch (err) {
       console.error("Gagal menyinkronkan status kelulusan kuis:", err);
+      alert(err instanceof Error ? err.message : 'Gagal mengirim jawaban kuis.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -149,7 +152,7 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
                   {daftarOpsi.map((opsiTeks: string) => {
                     const hurufOpsi = opsiTeks.trim().charAt(0); 
                     const isSelected = jawabanTerpilih[soal.id_quiz] === hurufOpsi;
-                    const isCorrect = soal.kunci_jawaban === hurufOpsi;
+                    const isCorrect = hasilPerSoal[soal.id_quiz]?.correctAnswer === hurufOpsi;
                     
                     let bgClass = "bg-[#C8D8E8]/30 border-[#C8D8E8] hover:border-[#7EA0CF] text-[#334F70] font-medium";
                     
@@ -195,9 +198,10 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
           {!sudahSubmit ? (
             <button
               onClick={hitungNilai}
+              disabled={isSubmitting}
               className="w-full py-4 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white font-black rounded-xl shadow-md shadow-[#334F70]/10 text-sm transition duration-200"
             >
-              Kirim Lembar Jawaban Kuis Akhir Bab ✓
+              {isSubmitting ? 'Memeriksa Jawaban...' : 'Kirim Lembar Jawaban Kuis Akhir Bab ✓'}
             </button>
           ) : (
             <>
@@ -246,6 +250,7 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
                       setJawabanTerpilih({});
                       setSkor(null);
                       setSudahSubmit(false);
+                      setHasilPerSoal({});
                       document.getElementById('kuis-top')?.scrollIntoView({ behavior: 'smooth' });
                     }}
                     className="flex-1 py-3.5 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white font-black rounded-xl text-center text-sm shadow-md transition flex items-center justify-center gap-1.5"

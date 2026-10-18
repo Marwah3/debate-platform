@@ -9,27 +9,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
 
   useEffect(() => {
-    const session = localStorage.getItem('user_session');
-    
-    // Proteksi Ketat: Jika tidak ada session atau role bukan admin, tendang ke login
-    if (!session) {
-      alert('Akses ditolak! Silakan masuk ke akun Admin.');
-      window.location.href = '/login';
-      return;
-    }
-
-    const user = JSON.parse(session);
-    if (user.role !== 'admin') {
-      alert('Akses ilegal! Halaman ini khusus untuk Pengurus/Admin.');
-      window.location.href = '/dashboard';
-      return;
-    }
-
-    setIsAdmin(true);
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.authenticated && data.user?.role === 'admin') {
+          setIsAdmin(true);
+          return;
+        }
+        window.location.href = data.authenticated ? '/dashboard' : '/login';
+      })
+      .catch(() => { window.location.href = '/login'; });
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('user_session');
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
     window.location.href = '/'; //;
   };
 

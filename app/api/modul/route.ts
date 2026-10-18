@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAdminUser, getAuthenticatedUser } from '@/lib/auth';
 
 // 1. [GET] Mengambil semua daftar materi silabus diurutkan berdasarkan bab
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const id_user = searchParams.get('id_user');
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
 
     // 1. Ambil daftar modul utama
     const daftarMateri = await prisma.moduls.findMany({
@@ -17,11 +18,11 @@ export async function GET(request: Request) {
     let completedModulIds: number[] = [];
 
     // 2. Proteksi query log_kuis agar tidak memicu 500
-    if (id_user) {
+    if (user.role !== 'admin') {
       try {
         const userLogs = await (prisma as any).log_kuis.findMany({
           where: {
-            id_user: Number(id_user),
+            id_user: user.id_user,
             is_lulus: true,
           },
           select: {
@@ -50,6 +51,10 @@ export async function GET(request: Request) {
 
 // 2. [POST] Menambahkan bab materi baru dari halaman Admin
 export async function POST(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const { title, content, order_num, language, status_lock } = body;
@@ -78,6 +83,10 @@ export async function POST(request: Request) {
 
 // 3. [PUT] Mengedit / memperbarui bab materi silabus yang ada
 export async function PUT(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const { id_modul, title, content, order_num, language, status_lock } = body;
@@ -111,6 +120,10 @@ export async function PUT(request: Request) {
 
 // 4. [DELETE] Menghapus bab materi dari silabus
 export async function DELETE(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');

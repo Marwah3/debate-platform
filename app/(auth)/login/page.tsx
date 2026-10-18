@@ -11,7 +11,14 @@ export default function AuthPage() {
   const [loginUsername, setLoginUsername] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   
-  const [regForm, setRegForm] = useState({ username: '', email: '', password: '', confirmPassword: '' });
+  const [regForm, setRegForm] = useState({
+    username: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+    role: 'user' as 'user' | 'admin',
+    adminRegistrationCode: '',
+  });
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -43,7 +50,6 @@ export default function AuthPage() {
         role: userRole
       };
 
-      localStorage.setItem('user_session', JSON.stringify(activeUser));
       login(activeUser);
       
       alert(`Login berhasil! Selamat datang, ${activeUser.username}.`);
@@ -80,7 +86,8 @@ export default function AuthPage() {
           username: regForm.username,
           email: regForm.email,
           password: regForm.password,
-          role: 'admin'
+          role: regForm.role,
+          adminRegistrationCode: regForm.adminRegistrationCode,
         }),
       });
       const responseData = await res.json();
@@ -89,7 +96,14 @@ export default function AuthPage() {
       alert('Registrasi berhasil! Silakan masuk dengan akun baru Anda.');
       setIsRegisterMode(false);
       setLoginUsername(regForm.username);
-      setRegForm({ username: '', email: '', password: '', confirmPassword: '' });
+      setRegForm({
+        username: '',
+        email: '',
+        password: '',
+        confirmPassword: '',
+        role: 'user',
+        adminRegistrationCode: '',
+      });
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan saat mendaftar.');
     } finally {
@@ -204,6 +218,34 @@ export default function AuthPage() {
           )}
 
           <form onSubmit={handleRegister} className="space-y-4">
+            <div>
+              <label className="mb-1 block text-sm font-bold text-[#334F70]" htmlFor="auth-register-role">Daftar sebagai</label>
+              <select
+                id="auth-register-role"
+                value={regForm.role}
+                onChange={(e) => setRegForm({ ...regForm, role: e.target.value as 'user' | 'admin', adminRegistrationCode: '' })}
+                className="w-full rounded-xl border border-[#D4E1EE] bg-[#F4F6F8] p-4 text-sm font-medium text-[#334F70] focus:border-[#7DA7D9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#7DA7D9]/15"
+              >
+                <option value="user">Mahasiswa</option>
+                <option value="admin">Pengurus/Admin</option>
+              </select>
+            </div>
+
+            {regForm.role === 'admin' && (
+              <div>
+                <label className="mb-1 block text-sm font-bold text-[#334F70]" htmlFor="auth-admin-registration-code">Kode Token Admin</label>
+                <input
+                  id="auth-admin-registration-code"
+                  type="password"
+                  autoComplete="off"
+                  required
+                  value={regForm.adminRegistrationCode}
+                  onChange={(e) => setRegForm({ ...regForm, adminRegistrationCode: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E1EE] bg-[#F4F6F8] p-4 text-sm font-medium text-[#334F70] focus:border-[#7DA7D9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#7DA7D9]/15"
+                />
+              </div>
+            )}
+
             <div>
               <label className="block text-sm font-bold text-[#334F70] mb-1">Username</label>
               <input

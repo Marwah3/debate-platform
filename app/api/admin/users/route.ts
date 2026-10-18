@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAdminUser } from '@/lib/auth';
 
 export async function GET() {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     // Menarik seluruh data pengguna dengan role 'user' (Mahasiswa)
     // digabung secara relasional dengan riwayat latihan argumen mereka
@@ -59,6 +64,10 @@ export async function GET() {
 }
 
 export async function DELETE(request: Request) {
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'Akses admin diperlukan.' }, { status: 403 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
     const idStr = searchParams.get('id');

@@ -19,19 +19,19 @@ export default function DetailModulPage({ params }: { params: Promise<{ id: stri
   const TOTAL_MODUL = 4; 
 
   useEffect(() => {
-    const session = localStorage.getItem('user_session');
-    if (!session) {
-      alert('Silakan login terlebih dahulu.');
-      window.location.href = '/login';
-      return;
-    }
-
     if (!targetId) return;
 
     const fetchDetailModul = async () => {
       try {
         setLoading(true);
         setErrorMsg('');
+        const sessionResponse = await fetch('/api/auth/session', { cache: 'no-store' });
+        const session = await sessionResponse.json();
+        if (!session.authenticated) {
+          window.location.href = '/login';
+          return;
+        }
+
         const res = await fetch(`/api/modul/${targetId}`);
         const data = await res.json();
 
@@ -160,11 +160,11 @@ export default function DetailModulPage({ params }: { params: Promise<{ id: stri
         <div className="flex justify-between text-xs font-bold text-slate-400 pt-4 border-t border-[#C8D8E8]">
           {currentIdNum > 1 ? (
             <Link href={`/modul/${currentIdNum - 1}`} className="hover:text-[#334F70] transition">
-              ← Lompat ke Bab {currentIdNum - 1}
+              ← Kembali ke Bab {currentIdNum - 1}
             </Link>
           ) : <div />}
           {currentIdNum < TOTAL_MODUL ? (
-            <Link href={`/modul/${currentIdNum + 1}`} className="hover:text-[#334F70] transition ml-auto">
+            <Link href={`/kuis/${currentIdNum}`} className="hover:text-[#334F70] transition ml-auto">
               Lompat ke Bab {currentIdNum + 1} →
             </Link>
           ) : <div />}

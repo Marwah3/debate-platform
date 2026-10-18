@@ -1,23 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAuthenticatedUser } from '@/lib/auth';
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    // Ambil parameter id_user dari URL query string
-    const { searchParams } = new URL(request.url);
-    const id_user = searchParams.get('id_user');
-
-    if (!id_user) {
-      return NextResponse.json({ error: 'ID User wajib disertakan' }, { status: 400 });
-    }
-
-    // Ambil data profil user real-time dari MySQL
-    const user = await prisma.users.findUnique({
-      where: { id_user: Number(id_user) },
-    });
-
+    const user = await getAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: 'Akun debater tidak ditemukan' }, { status: 404 });
+      return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
     }
 
     // Hitung persentase progress menuju level selanjutnya untuk komponen progress bar Tailwind

@@ -12,6 +12,8 @@ export default function RegisterPage() {
     email: '',
     password: '',
     confirmPassword: '',
+    role: 'user' as 'user' | 'admin',
+    adminRegistrationCode: '',
   });
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -42,6 +44,8 @@ export default function RegisterPage() {
           username: formData.username,
           email: formData.email,
           password: formData.password,
+          role: formData.role,
+          adminRegistrationCode: formData.adminRegistrationCode,
         }),
       });
 
@@ -85,6 +89,34 @@ export default function RegisterPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="register-role" className="mb-1 block text-sm font-bold text-[#334F70]">Daftar sebagai</label>
+              <select
+                id="register-role"
+                value={formData.role}
+                onChange={(e) => setFormData({ ...formData, role: e.target.value as 'user' | 'admin', adminRegistrationCode: '' })}
+                className="w-full rounded-xl border border-[#D4E1EE] bg-[#F4F6F8] p-4 text-sm text-[#334F70] focus:border-[#7DA7D9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#7DA7D9]/15"
+              >
+                <option value="user">Mahasiswa</option>
+                <option value="admin">Pengurus/Admin</option>
+              </select>
+            </div>
+
+            {formData.role === 'admin' && (
+              <div>
+                <label htmlFor="admin-registration-code" className="mb-1 block text-sm font-bold text-[#334F70]">Kode Token Admin</label>
+                <input
+                  id="admin-registration-code"
+                  type="password"
+                  autoComplete="off"
+                  required
+                  value={formData.adminRegistrationCode}
+                  onChange={(e) => setFormData({ ...formData, adminRegistrationCode: e.target.value })}
+                  className="w-full rounded-xl border border-[#D4E1EE] bg-[#F4F6F8] p-4 text-sm text-[#334F70] focus:border-[#7DA7D9] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#7DA7D9]/15"
+                />
+              </div>
+            )}
+
             <div>
               <label htmlFor="register-username" className="mb-1 block text-sm font-bold text-[#334F70]">Username</label>
               <input

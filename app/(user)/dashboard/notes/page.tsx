@@ -4,35 +4,16 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
 export default function NotesPage() {
-  const [userSession, setUserSession] = useState<any>(null);
   const [notesList, setNotesList] = useState<any[]>([]);
   const [judul, setJudul] = useState('');
   const [isi, setIsi] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const session = localStorage.getItem('user_session');
-    if (!session) {
-      window.location.href = '/login';
-      return;
-    }
-    const loggedInUser = JSON.parse(session);
-    setUserSession(loggedInUser);
-    
-    // Fallback dinamis jika field ID disimpan sebagai id_user atau id murni
-    const targetUserId = loggedInUser.id_user || loggedInUser.id;
-    if (targetUserId) {
-      fetchCatatan(Number(targetUserId));
-    } else {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchCatatan = async (idUser: number) => {
+  const fetchCatatan = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/notes?id_user=${idUser}`);
+      const res = await fetch('/api/notes', { cache: 'no-store' });
       const json = await res.json();
       if (json.success) setNotesList(json.data);
     } catch (err) {
@@ -42,20 +23,33 @@ export default function NotesPage() {
     }
   };
 
+  useEffect(() => {
+    const verifySession = async () => {
+      try {
+        const response = await fetch('/api/auth/session', { cache: 'no-store' });
+        const session = await response.json();
+        if (!session.authenticated) {
+          window.location.href = '/login';
+          return;
+        }
+        await fetchCatatan();
+      } catch {
+        window.location.href = '/login';
+      }
+    };
+    void verifySession();
+  }, []);
+
   const handleSimpanCatatan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!judul.trim() || !isi.trim()) return alert('Judul dan isi catatan tidak boleh kosong!');
     
-    const activeUserId = userSession?.id_user || userSession?.id;
-    if (!activeUserId) return alert('Sesi pengguna tidak valid. Silakan login ulang.');
-
     try {
       setSubmitting(true);
       const res = await fetch('/api/notes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          id_user: Number(activeUserId),
           judul_catatan: judul,
           isi_catatan: isi
         })
@@ -64,7 +58,7 @@ export default function NotesPage() {
       if (json.success) {
         setJudul('');
         setIsi('');
-        fetchCatatan(Number(activeUserId)); // Memuat ulang koleksi catatan terbaru
+        fetchCatatan();
       } else {
         alert(json.error || 'Gagal menyimpan catatan.');
       }
@@ -78,14 +72,10 @@ export default function NotesPage() {
 
   const handleHapusCatatan = async (idNote: number) => {
     if (!confirm('Apakah Anda yakin ingin menghapus catatan evaluasi ini?')) return;
-    const activeUserId = userSession?.id_user || userSession?.id;
-    
     try {
       const res = await fetch(`/api/notes?id_note=${idNote}`, { method: 'DELETE' });
       const json = await res.json();
-      if (json.success && activeUserId) {
-        fetchCatatan(Number(activeUserId));
-      }
+      if (json.success) fetchCatatan();
     } catch (err) {
       console.error('Error saat menghapus catatan:', err);
     }
