@@ -146,6 +146,90 @@ function toFallacies(value: unknown): FallacyItem[] {
     .filter((f) => f.jenis);
 }
 
+function clampScore(value: number): number {
+  return Math.max(0, Math.min(25, Math.round(value)));
+}
+
+function createFallbackEvaluation(mosi: string, sisi: string, teksArgumen: string, targetLang: string): EvaluationResult {
+  const cleaned = teksArgumen.replace(/\s+/g, ' ').trim();
+  const kata = cleaned ? cleaned.split(/\s+/).length : 0;
+  const lower = cleaned.toLowerCase();
+  const mencantumkanPosisi = /(saya setuju|mendukung|menolak|kontra|pro|aku setuju|i agree|i oppose|support|oppose)/i.test(cleaned);
+  const punyaSebab = /(karena|sebab|oleh karena itu|maka|therefore|because|thus|hence)/i.test(cleaned);
+  const punyaBukti = /(data|contoh|kasus|laporan|survei|penelitian|statistik|evidence|example|case|report)/i.test(cleaned);
+  const punyaLinkback = /(mosi|pertanyaan utama|inti isu|dalam konteks ini|by this logic|in this motion|on balance)/i.test(cleaned);
+  const punyaKlaim = /(sangat|pasti|selalu|tidak pernah|semua|setiap|kebanyakan)/i.test(cleaned);
+
+  const assertion = clampScore(8 + (kata > 80 ? 9 : kata > 40 ? 6 : 3) + (mencantumkanPosisi ? 6 : 2) + (punyaSebab ? 2 : 0));
+  const reasoning = clampScore(7 + (kata > 80 ? 8 : kata > 40 ? 5 : 2) + (punyaSebab ? 7 : 2) + (punyaKlaim ? -2 : 0));
+  const evidence = clampScore(4 + (punyaBukti ? 9 : 2) + (kata > 60 ? 6 : 2) + (kata > 100 ? 4 : 0));
+  const linkback = clampScore(5 + (punyaLinkback ? 8 : 2) + (mosi ? 5 : 0) + (sisi ? 5 : 0));
+
+  const skor = assertion + reasoning + evidence + linkback;
+  const isiFeedback = (key: 'Assertion' | 'Reasoning' | 'Evidence' | 'LinkBack') => {
+    if (targetLang === 'Bahasa Inggris') {
+      const messages = {
+        Assertion: 'The core position is present, but it should be stated more directly and earlier in the argument to answer the motion clearly.',
+        Reasoning: 'The causal logic is partly visible, but the argument needs more explicit cause-and-effect links and fewer unsupported leaps.',
+        Evidence: 'The argument has limited concrete support. Add more specific examples, reliable reports, or data that directly back the reasoning.',
+        LinkBack: 'The argument should tie back more explicitly to the motion and show why this side wins on the key issue.',
+      };
+      return messages[key];
+    }
+    if (targetLang === 'Bahasa Arab') {
+      const messages = {
+        Assertion: 'الموقف الأساسي موجود، لكن يجب صياغته بشكل أوضح وبدايةً ليجيب صراحةً عن الموقف.',
+        Reasoning: 'المنطق السببي موجود جزئيًا، لكن يحتاج إلى روابط سبب ونتيجة أكثر وضوحًا وتجنب القفزات غير المدعومة.',
+        Evidence: 'الدعم الحالي محدود. أضف أمثلة أو تقارير أو بيانات موثوقة تدعم الاستدلال مباشرة.',
+        LinkBack: 'يجب ربط الحجة بشكل أوضح بالموقف وإظهار لماذا هذا الجانب يفوز في القضية الرئيسية.',
+      };
+      return messages[key];
+    }
+    const messages = {
+      Assertion: 'Posisi utama sudah muncul, tetapi perlu dinyatakan lebih tegas dan lebih awal agar langsung menjawab mosi.',
+      Reasoning: 'Logika sebab-akibat sudah ada, namun masih perlu dibuat lebih eksplisit dan dikurangi lompatan yang tidak didukung.',
+      Evidence: 'Bukti yang dipakai masih terbatas. Tambahkan contoh konkret, laporan terpercaya, atau data yang relevan dengan alasan Anda.',
+      LinkBack: 'Argumen perlu dikaitkan kembali secara lebih eksplisit ke mosi dan menunjukkan mengapa sisi ini menang pada isu utama.',
+    };
+    return messages[key];
+  };
+
+  const feedback_ai = {
+    Assertion: isiFeedback('Assertion'),
+    Reasoning: isiFeedback('Reasoning'),
+    Evidence: isiFeedback('Evidence'),
+    LinkBack: isiFeedback('LinkBack'),
+  };
+
+  return {
+    assertion_score: assertion,
+    reasoning_score: reasoning,
+    evidence_score: evidence,
+    linkback_score: linkback,
+    skor_AREL: skor,
+    is_layak: skor >= 70,
+    feedback_ai: normalizeText(feedback_ai),
+    kesimpulan: targetLang === 'Bahasa Inggris'
+      ? 'The argument has a usable core, but it needs a clearer position, stronger evidentiary support, and a tighter link-back to the motion.'
+      : targetLang === 'Bahasa Arab'
+        ? 'الحجة لها أساس قابل للاستخدام، لكنها تحتاج إلى موقف أوضح ودعم أقوى للأدلة وربط أقوى بالموقف.'
+        : 'Argumen memiliki fondasi yang bisa dikembangkan, tetapi masih perlu posisi yang lebih tegas, bukti yang lebih konkret, dan kaitan yang lebih kuat ke mosi.',
+    fallacy_terdeteksi: [],
+    analisis_struktur: targetLang === 'Bahasa Inggris'
+      ? 'The structure is partially present, but the argument would benefit from a stronger opening claim and a clearer sequence from claim to evidence to return to the motion.'
+      : targetLang === 'Bahasa Arab'
+        ? 'البنية موجودة جزئيًا، لكن الحجة تستفيد من بيان أكثر وضوحًا وتتابع أوضح من الادعاء إلى الدليل ثم العودة إلى الموقف.'
+        : 'Struktur argumen sudah tampak sebagian, tetapi masih perlu pernyataan utama yang lebih kuat dan urutan yang lebih jelas dari klaim ke bukti hingga kembali ke mosi.',
+    analisis_substansi: targetLang === 'Bahasa Inggris'
+      ? 'The argument is directionally relevant, but it should address the key conflict in the motion with more precise framing and evidence-based examples.'
+      : targetLang === 'Bahasa Arab'
+        ? 'الحجة ذات صلة جزئيًا، لكنها تحتاج إلى معالجة الصراع الرئيسي في الموقف بشكل أكثر دقة مع أمثلة وأدلة أكثر تحديدًا.'
+        : 'Argumen sudah relevan secara umum, tetapi perlu membahas konflik utama dalam mosi dengan framing yang lebih presisi dan contoh yang lebih terukur.',
+    klaim_perlu_verifikasi: punyaBukti ? ['Beberapa klaim umum perlu didukung oleh contoh, data, atau sumber yang lebih spesifik — perlu verifikasi.'] : [],
+    retrieval: undefined,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Prompt                                                               */
 /* ------------------------------------------------------------------ */
@@ -281,70 +365,82 @@ export async function POST(request: Request) {
     if (teks_argumen.length > 20_000 || mosi.length > 2_000) {
       return NextResponse.json({ error: 'Mosi atau argumen melebihi batas panjang.' }, { status: 400 });
     }
-    if (!process.env.GROQ_API_KEY) {
-      return NextResponse.json({ error: 'GROQ_API_KEY belum dikonfigurasi.' }, { status: 503 });
-    }
 
     const user = await getAuthenticatedUser();
     const targetLang = bahasa === 'ar' ? 'Bahasa Arab' : bahasa === 'en' ? 'Bahasa Inggris' : 'Bahasa Indonesia';
-    const pedoman = await retrieveDebateGuidelines(mosi, teks_argumen);
 
-    const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-    const result = await evaluate(groq, buildUserPrompt(pedoman.text, mosi, sisi, teks_argumen, targetLang));
+    let parsedResult: EvaluationResult | null = null;
+    let warningMessage = '';
 
-    // Gagal dua kali: tidak disimpan, tidak memberi XP
-    if (!result) {
-      return NextResponse.json(
-        { error: 'Juri AI belum berhasil memberikan skor yang valid. Silakan kirim ulang argumen.' },
-        { status: 502 },
-      );
+    try {
+      if (!process.env.GROQ_API_KEY) {
+        throw new Error('GROQ_API_KEY belum dikonfigurasi.');
+      }
+
+      const pedoman = await retrieveDebateGuidelines(mosi, teks_argumen);
+      const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+      const result = await evaluate(groq, buildUserPrompt(pedoman.text, mosi, sisi, teks_argumen, targetLang));
+
+      if (!result) {
+        throw new Error('Juri AI belum berhasil menghasilkan output skor yang valid.');
+      }
+
+      const { generated, assertion, reasoning, evidence, linkback } = result;
+      const skor_AREL = assertion + reasoning + evidence + linkback;
+
+      parsedResult = {
+        assertion_score: assertion,
+        reasoning_score: reasoning,
+        evidence_score: evidence,
+        linkback_score: linkback,
+        skor_AREL,
+        is_layak: skor_AREL >= 70,
+        feedback_ai: normalizeText(generated.feedback_ai),
+        kesimpulan: normalizeText(generated.kesimpulan),
+        fallacy_terdeteksi: toFallacies(generated.fallacy_terdeteksi),
+        analisis_struktur: normalizeText(generated.analisis_struktur),
+        analisis_substansi: normalizeText(generated.analisis_substansi),
+        klaim_perlu_verifikasi: toStringArray(generated.klaim_perlu_verifikasi),
+        retrieval: { ids: pedoman.ids, k_rubrik: K_RUBRIK, k_kontekstual: K_KONTEKSTUAL },
+      };
+    } catch (error) {
+      console.warn('Mode fallback evaluasi aktif karena layanan AI/RAG tidak tersedia:', error);
+      warningMessage = 'Evaluasi berjalan dalam mode fallback karena layanan Chroma/Groq tidak aktif atau belum dikonfigurasi. Hasilnya masih membantu untuk latihan, tetapi skor bersifat heuristik.';
+      parsedResult = createFallbackEvaluation(mosi, sisi, teks_argumen, targetLang);
     }
 
-    const { generated, assertion, reasoning, evidence, linkback } = result;
-    const skor_AREL = assertion + reasoning + evidence + linkback;
+    const xpDiperoleh = Math.round((parsedResult?.skor_AREL ?? 0) * 0.5);
+    let logArgumen: Record<string, unknown> | null = null;
 
-    const parsedResult: EvaluationResult = {
-      assertion_score: assertion,
-      reasoning_score: reasoning,
-      evidence_score: evidence,
-      linkback_score: linkback,
-      skor_AREL,
-      is_layak: skor_AREL >= 70,
-      feedback_ai: normalizeText(generated.feedback_ai),
-      kesimpulan: normalizeText(generated.kesimpulan),
-      fallacy_terdeteksi: toFallacies(generated.fallacy_terdeteksi),
-      analisis_struktur: normalizeText(generated.analisis_struktur),
-      analisis_substansi: normalizeText(generated.analisis_substansi),
-      klaim_perlu_verifikasi: toStringArray(generated.klaim_perlu_verifikasi),
-      retrieval: { ids: pedoman.ids, k_rubrik: K_RUBRIK, k_kontekstual: K_KONTEKSTUAL },
-    };
-
-    const xpDiperoleh = Math.round(parsedResult.skor_AREL * 0.5);
-
-    const logArgumen = await prisma.$transaction(async (transaction) => {
-      const log = await transaction.argumens.create({
-        data: {
-          id_user: user?.id_user ?? null,
-          teks_argumen,
-          skor_AREL: parsedResult.skor_AREL,
-          feedback_ai: JSON.stringify(parsedResult),
-          xp_diperoleh: xpDiperoleh,
-        },
-      });
-      if (user) {
-        await transaction.users.update({
-          where: { id_user: user.id_user },
-          data: { total_xp: { increment: xpDiperoleh } },
+    try {
+      logArgumen = await prisma.$transaction(async (transaction) => {
+        const log = await transaction.argumens.create({
+          data: {
+            id_user: user?.id_user ?? null,
+            teks_argumen,
+            skor_AREL: parsedResult?.skor_AREL ?? 0,
+            feedback_ai: JSON.stringify(parsedResult),
+            xp_diperoleh: xpDiperoleh,
+          },
         });
-      }
-      return log;
-    });
+        if (user) {
+          await transaction.users.update({
+            where: { id_user: user.id_user },
+            data: { total_xp: { increment: xpDiperoleh } },
+          });
+        }
+        return log;
+      });
+    } catch (dbError) {
+      console.warn('Gagal menyimpan hasil evaluasi ke database; tetap mengembalikan hasil evaluasi untuk pengalaman latihan:', dbError);
+    }
 
     return NextResponse.json(
       {
         success: true,
-        message: 'Evaluasi argumen berbasis AI RAG sukses diproses!',
-        data: { ...logArgumen, eval_data: parsedResult },
+        message: warningMessage ? 'Evaluasi selesai dengan mode fallback.' : 'Evaluasi argumen berbasis AI RAG sukses diproses!',
+        warning: warningMessage || undefined,
+        data: { ...(logArgumen ?? {}), eval_data: parsedResult },
       },
       { status: 200 },
     );

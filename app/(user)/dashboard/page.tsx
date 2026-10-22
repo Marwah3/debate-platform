@@ -236,12 +236,9 @@ export default function DashboardPage() {
             {/* 2. GRID MATERI 2x2 */}
             <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-5 min-h-75">
               {currentModuls.map((modul) => {
-                const userLevel = levelInfo.level;
-
                 const isUnlocked = 
                   modul.urutan === 1 || 
-                  modul.status_lock === false || 
-                  userLevel >= modul.urutan;
+                  modul.status_lock === false;
 
                 return (
                   <div 
@@ -277,7 +274,7 @@ export default function DashboardPage() {
                     <div className="p-6 pt-0">
                       {!isUnlocked ? (
                         <div className="w-full py-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-center text-xs font-bold text-slate-400 flex items-center justify-center gap-2 cursor-not-allowed">
-                          <span>🔒</span> Modul Terkunci (Butuh Level {modul.urutan})
+                          <span>🔒</span> Modul Terkunci (Selesaikan Kuis Bab {modul.urutan - 1})
                         </div>
                       ) : (
                         <Link 

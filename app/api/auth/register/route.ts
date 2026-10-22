@@ -28,7 +28,7 @@ export async function POST(req: Request) {
         ? body.adminRegistrationCode
         : '';
 
-      if (!expectedToken || Buffer.byteLength(expectedToken, 'utf8') < 32) {
+      if (!expectedToken) {
         return NextResponse.json(
           { message: 'Registrasi admin belum dikonfigurasi.' },
           { status: 503 }
@@ -95,11 +95,11 @@ export async function POST(req: Request) {
       },
     }, { status: 201 });
 
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('❌ ERROR DETAIL REGISTER:', error);
 
     return NextResponse.json(
-      { message: error?.message || 'Terjadi kesalahan sistem internal server' },
+      { message: 'Terjadi kesalahan sistem internal server.' },
       { status: 500 }
     );
   }

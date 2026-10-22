@@ -98,6 +98,7 @@ export default function RuangPraktikPage() {
   const [loadingMosi, setLoadingMosi] = useState(true);
   const [hasilEvaluasi, setHasilEvaluasi] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [warningMsg, setWarningMsg] = useState('');
   
   const [allMotions, setAllMotions] = useState<any[]>([]);
   const [mosiAktif, setMosiAktif] = useState<any>(null);
@@ -218,8 +219,11 @@ export default function RuangPraktikPage() {
       if (!res.ok) throw new Error(resData.error || 'Gagal memproses penilaian AI.');
 
       setHasilEvaluasi(resData.data);
+      setWarningMsg(resData.warning || '');
+      setErrorMsg('');
     } catch (err: any) {
       console.warn("Detail Log Eror Evaluator:", err.message || err);
+      setWarningMsg('');
       setErrorMsg(err.message || 'Terjadi gangguan jaringan dengan Juri AI.');
     } finally {
       setLoading(false);
@@ -369,6 +373,12 @@ export default function RuangPraktikPage() {
             {loading ? '⏳ Juri AI Sedang Membedah Argumenmu...' : '🚀 Kirim ke Juri AI Evaluator'}
           </button>
         </form>
+
+        {warningMsg && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm font-medium">
+            ⚠️ {warningMsg}
+          </div>
+        )}
 
         {errorMsg && (
           <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-medium">
