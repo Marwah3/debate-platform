@@ -8,11 +8,14 @@ from chromadb.utils import embedding_functions
 print("=== Memulai Proses Ingest Dokumen ke Vector Database ===")
 
 # 1. Konfigurasi sumber dan koleksi
-project_dir = Path(__file__).resolve().parent
+# Skrip ini ada di rag_service/scripts/; korpus di rag_service/data/, database vektor di <root>/chroma_data.
+project_dir = Path(__file__).resolve().parents[2]
+data_dir = project_dir / "rag_service" / "data"
+chroma_dir = Path(os.getenv("CHROMA_DIR", str(project_dir / "chroma_data")))
 source_setting = os.getenv("CHROMA_SOURCE_DOCUMENT", "KONTEN DEBAT LENGKAP.docx")
 source_path = Path(source_setting)
 if not source_path.is_absolute():
-    source_path = project_dir / source_path
+    source_path = data_dir / source_path
 source_path = source_path.resolve()
 source_metadata = source_setting
 collection_name = os.getenv("CHROMA_COLLECTION_NAME", "pedoman_debat_arel")
@@ -28,7 +31,7 @@ if chunk_size <= 0 or chunk_overlap < 0 or chunk_overlap >= chunk_size:
     raise ValueError("Chunk size must be positive and overlap must be in [0, chunk size).")
 
 if not source_path.exists():
-    print(f"Error: File {source_path} tidak ditemukan di folder root project!")
+    print(f"Error: File {source_path} tidak ditemukan di folder rag_service/data!")
     raise SystemExit(1)
 
 # 2. Ekstrak teks dari file Word
@@ -46,7 +49,7 @@ print(f"Berhasil memecah materi menjadi {len(chunks)} potongan teks.")
 
 # 4. Setup Database Vektor Lokal (Chroma DB)
 print("Menginisialisasi Chroma DB lokal...")
-client = chromadb.PersistentClient(path="./chroma_data")
+client = chromadb.PersistentClient(path=str(chroma_dir))
 
 print(f"Menyiapkan model embedding ({embedding_model_name})...")
 st_ef = embedding_functions.SentenceTransformerEmbeddingFunction(
@@ -108,6 +111,10 @@ collection.delete(where={"source": source_metadata})
 resolved_source_metadata = str(source_path)
 if resolved_source_metadata != source_metadata:
     collection.delete(where={"source": resolved_source_metadata})
+# Chunk lama yang dibuat saat korpus masih di root project menyimpan path absolut lama
+legacy_source_metadata = str(project_dir / source_path.name)
+if legacy_source_metadata not in {source_metadata, resolved_source_metadata}:
+    collection.delete(where={"source": legacy_source_metadata})
 
 # Push sekaligus ke Chroma DB
 collection.add(
@@ -119,4 +126,4 @@ collection.add(
 print(f"Koleksi: {collection_name}; metrik: {distance_metric}; normalisasi: {normalize_embeddings}")
 print(f"Jumlah chunk pada koleksi setelah ingest: {collection.count()}")
 print("=== PROSES SELESAI! Vector Database Chroma Berhasil Dibuat ===")
-print("Folder './chroma_data' telah terisi koordinat materi debat kamu.")
+print(f"Folder '{chroma_dir}' telah terisi koordinat materi debat kamu.")

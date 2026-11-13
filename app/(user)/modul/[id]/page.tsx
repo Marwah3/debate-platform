@@ -1,4 +1,4 @@
-// app/modul/[id]/page.tsx
+// app/(user)/modul/[id]/page.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';

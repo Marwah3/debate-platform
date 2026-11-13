@@ -1,11 +1,17 @@
+import os
 import sys
 import json
+from pathlib import Path
 import chromadb
 from chromadb.utils import embedding_functions
 
+# Skrip ini ada di rag_service/scripts/; database vektor di <root>/chroma_data
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+CHROMA_DIR = Path(os.getenv("CHROMA_DIR", str(PROJECT_ROOT / "chroma_data")))
+
 def cari_konteks(teks_kueri):
-    # 1. Hubungkan ke Chroma DB lokal 
-    client = chromadb.PersistentClient(path="./chroma_data")
+    # 1. Hubungkan ke Chroma DB lokal
+    client = chromadb.PersistentClient(path=str(CHROMA_DIR))
     
     # 2. model embedding
     st_ef = embedding_functions.SentenceTransformerEmbeddingFunction(model_name="all-MiniLM-L6-v2")

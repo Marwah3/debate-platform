@@ -1,35 +1,117 @@
 # Debate Platform
-Platform pembelajaran debat parlementer berbasis web dengan materi, kuis, gamifikasi, dan evaluator argumen AREL berbantuan RAG.
 
-## Getting Started
+Platform pembelajaran debat parlementer berbasis web. Mahasiswa mempelajari materi per bab, mengerjakan kuis untuk membuka bab berikutnya, mengumpulkan XP dan level, lalu berlatih menyusun argumen yang dinilai oleh AI Evaluator dengan metode AREL (Assertion, Reasoning, Evidence, Link-back) berbantuan RAG. Admin mengelola materi, mosi, konten landing page, dan memantau progres anggota.
 
-Install dependencies, configure `.env.local` (`DATABASE_URL`, `SESSION_SECRET`, `GROQ_API_KEY`, `GROQ_MODEL`, `RAG_SERVICE_URL`, and `RAG_API_KEY`), then run the development server:
+## Arsitektur
 
-```bash
-npm run dev
+```
+Browser
+  │
+  ▼
+Next.js (App Router, port 3000) ──── Prisma ────► MySQL
+  │  /api/evaluate
+  ├──────────────► Layanan RAG (FastAPI, port 8001) ──► Chroma (chroma_data/)
+  │                    mengambil potongan pedoman AREL yang relevan
+  └──────────────► Groq (LLM juri) — menilai argumen dengan konteks dari RAG
 ```
 
-`npm run dev` starts both the Next.js dev server and the local RAG service (`rag_service`, port 8001) using the Python virtualenv in `.venv` and `RAG_API_KEY` from `.env.local`, so the AI Evaluator uses Chroma + Groq without a second terminal. If the RAG service is already running it is reused; if it cannot start, Next.js keeps running and the evaluator uses fallback mode. Use `npm run dev:next` for Next.js only, or `npm run dev:rag` for the RAG service only.
+- **Next.js + React** — antarmuka mahasiswa dan admin, sekaligus API (`app/api`).
+- **MySQL + Prisma** — data pengguna, modul, kuis, log kuis, argumen, catatan, dan konten landing page. Skema di `prisma/schema.prisma`.
+- **Layanan RAG (`rag_service/`)** — FastAPI yang membaca koleksi Chroma dari `chroma_data/` dan mengembalikan potongan pedoman debat untuk argumen yang dievaluasi. Tidak mengakses MySQL maupun Groq.
+- **Groq** — model bahasa yang menilai argumen berdasarkan pedoman dari RAG. Jika RAG atau Groq tidak tersedia, evaluator berjalan dalam mode fallback (skor heuristik) dan menampilkan peringatan.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Struktur folder
 
-See [rag_service/README.md](rag_service/README.md) for starting the retrieval service. Generate a 32-byte session secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`; keep it private and use HTTPS in production.
+```
+app/
+  (auth)/          halaman login dan register
+  (user)/          halaman mahasiswa: dashboard, modul, kuis, praktik (AI Evaluator)
+  (admin)/admin/   panel admin: dashboard, modul, mosi, landing, monitoring anggota
+  api/             route handler (auth, modul, kuis, evaluate, admin, dll.)
+  context/         React context (AuthContext)
+lib/               logika bersama: auth/sesi, Prisma client, level & XP (level.ts),
+                   aturan buka-kunci modul (modulAccess.ts)
+prisma/            schema.prisma, migrations, seed.ts
+public/            aset statis
+scripts/dev.mjs    menjalankan Next.js dan layanan RAG sekaligus (npm run dev)
+rag_service/
+  app.py           layanan FastAPI /health dan /retrieve
+  scripts/         ingest_vector.py (membangun koleksi Chroma dari korpus),
+                   query_vector.py (uji kueri manual)
+  data/            korpus materi debat (KONTEN DEBAT LENGKAP.docx)
+  test_retrieval.py, hasil_*.csv, desain_uji_*.md   pengujian retrieval
+chroma_data/       database vektor Chroma yang dibaca layanan RAG
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Folder dalam tanda kurung, seperti `(user)`, adalah route group Next.js: hanya untuk pengelompokan dan tidak muncul di URL (`app/(user)/modul/[id]` tetap diakses di `/modul/1`).
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Menjalankan secara lokal
 
-## Learn More
+Prasyarat: Node.js 20+, MySQL, dan Python 3 dengan virtualenv di `.venv`.
 
-To learn more about Next.js, take a look at the following resources:
+1. Pasang dependensi:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```bash
+   npm install
+   python -m venv .venv
+   .venv/Scripts/python.exe -m pip install -r rag_service/requirements.txt   # Windows
+   # .venv/bin/python -m pip install -r rag_service/requirements.txt         # macOS/Linux
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2. Salin daftar variabel di bawah ke `.env.local` dan isi nilainya.
+3. Siapkan database: `npx prisma generate`, lalu terapkan migrasi ke database kamu dan jalankan seed bila perlu (`npx prisma db seed`).
+4. Jalankan aplikasi:
 
-## Deploy on Vercel
+   ```bash
+   npm run dev
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   Perintah ini menyalakan Next.js di http://localhost:3000 **dan** layanan RAG di http://127.0.0.1:8001 sekaligus. Jika layanan RAG sudah berjalan, yang ada dipakai; jika gagal menyala, Next.js tetap jalan dan evaluator memakai mode fallback (penyebabnya tampil di terminal dengan awalan `[rag]`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   Perintah terpisah:
+   - `npm run dev:next` — hanya Next.js.
+   - `npm run dev:rag` — hanya layanan RAG.
+   - Manual: `.venv/Scripts/python.exe -m uvicorn rag_service.app:app --host 127.0.0.1 --port 8001` dengan `RAG_API_KEY` di environment. Cek di http://127.0.0.1:8001/health.
+
+5. Build produksi: `npm run build`, lalu `npm run start`.
+
+### Membangun ulang database vektor
+
+`chroma_data/` dibangun dari `rag_service/data/KONTEN DEBAT LENGKAP.docx` dengan `rag_service/scripts/ingest_vector.py`. Skrip ini butuh paket tambahan `docx2txt` dan `langchain-text-splitters` (belum termasuk di `requirements.txt`). Pengaturan koleksi diatur lewat variabel `CHROMA_*` di bawah. Detail pengujian retrieval ada di [rag_service/README.md](rag_service/README.md).
+
+## Variabel environment
+
+Simpan di `.env.local` (jangan di-commit; `.env*` sudah diabaikan git). Jangan memakai awalan `NEXT_PUBLIC_` untuk nilai rahasia.
+
+**Next.js**
+
+| Variabel | Wajib | Keterangan |
+|---|---|---|
+| `DATABASE_URL` | ya | Koneksi MySQL untuk Prisma |
+| `SESSION_SECRET` | ya | Kunci tanda tangan cookie sesi, minimal 32 karakter |
+| `GROQ_API_KEY` | ya | API key Groq untuk AI Evaluator |
+| `GROQ_MODEL` | tidak | Model Groq (bawaan `openai/gpt-oss-120b`) |
+| `RAG_SERVICE_URL` | tidak | Alamat layanan RAG (bawaan `http://127.0.0.1:8001`) |
+| `RAG_API_KEY` | ya | Kunci bersama antara Next.js dan layanan RAG |
+| `RAG_COLLECTION` | tidak | Koleksi Chroma yang dipakai (bawaan `pedoman_debat_arel_multi`) |
+| `ADMIN_REGISTRATION_SECRET` | tidak | Kode untuk mendaftarkan akun admin; tanpa ini registrasi admin dinonaktifkan |
+
+**Layanan RAG dan skrip Python**
+
+| Variabel | Keterangan |
+|---|---|
+| `RAG_API_KEY` | Harus sama dengan milik Next.js (`npm run dev` membacanya otomatis dari `.env.local`) |
+| `CHROMA_DIR` | Lokasi database vektor (bawaan `chroma_data/` di root proyek) |
+| `CHROMA_SOURCE_DOCUMENT` | File korpus untuk ingest, relatif terhadap `rag_service/data/` |
+| `CHROMA_COLLECTION_NAME`, `CHROMA_EMBEDDING_MODEL`, `CHROMA_DISTANCE_METRIC`, `CHROMA_NORMALIZE_EMBEDDINGS`, `CHROMA_CHUNK_SIZE`, `CHROMA_CHUNK_OVERLAP` | Pengaturan koleksi saat ingest |
+| `RETRIEVAL_QUERY_FILE`, `RETRIEVAL_CSV_FILE` | Berkas masukan dan keluaran `test_retrieval.py` |
+
+Buat `SESSION_SECRET` dengan:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+## Deploy
+
+Next.js bisa di-deploy ke Netlify (`netlify.toml`). Layanan RAG adalah proses Python terpisah yang tidak bisa berjalan di Netlify, sehingga perlu di-hosting sendiri bersama `chroma_data/`; arahkan `RAG_SERVICE_URL` ke alamatnya. Database MySQL juga harus bisa diakses dari server deploy. Gunakan HTTPS di produksi.

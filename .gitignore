@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# cadangan lokal database vektor (chroma_data/ sendiri tetap di-track)
+chroma_data_backup*/
