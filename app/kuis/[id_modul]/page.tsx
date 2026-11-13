@@ -35,7 +35,12 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
 
         setLoading(true);
         setErrorMsg('');
-        const res = await fetch(`/api/kuis/${idModulUrl}`);
+        const res = await fetch(`/api/kuis/${idModulUrl}`, { cache: 'no-store' });
+        if (res.status === 403) {
+          // Kuis bab ini masih terkunci untuk user ini, kembalikan ke dasbor
+          window.location.replace('/dashboard');
+          return;
+        }
         const data = await res.json();
 
         if (!res.ok) {

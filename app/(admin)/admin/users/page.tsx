@@ -1,7 +1,20 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { getLevelInfo } from '@/lib/levelUtils';
+import {
+  canLombaOffline,
+  canSparringOffline,
+  getLevelDefinition,
+  LOMBA_LEVEL,
+  SPARRING_LEVEL,
+} from '@/lib/level';
+
+// Warna badge mengikuti tingkat kelayakan (khusus tampilan admin)
+function getBadgeColor(level: number) {
+  if (canLombaOffline(level)) return 'bg-purple-100 text-purple-800 border-purple-300';
+  if (canSparringOffline(level)) return 'bg-blue-100 text-blue-800 border-blue-300';
+  return 'bg-amber-100 text-amber-800 border-amber-300';
+}
 
 export default function MonitoringAnggotaPage() {
   const [anggota, setAnggota] = useState<any[]>([]);
@@ -59,9 +72,9 @@ export default function MonitoringAnggotaPage() {
   // Logic Filtering Anggota Berdasarkan Level / Hak Akses
   const filteredAnggota = anggota.filter((mhs) => {
     const lvl = mhs.current_level || 1;
-    if (filterLevel === 'sparing_offline') return lvl >= 5;
-    if (filterLevel === 'lomba_offline') return lvl >= 10;
-    if (filterLevel === 'junior') return lvl < 5;
+    if (filterLevel === 'sparing_offline') return canSparringOffline(lvl);
+    if (filterLevel === 'lomba_offline') return canLombaOffline(lvl);
+    if (filterLevel === 'junior') return !canSparringOffline(lvl);
     return true;
   });
 
@@ -91,9 +104,9 @@ export default function MonitoringAnggotaPage() {
               className="px-3 py-1.5 border border-[#C8D8E8] rounded-xl text-xs font-bold text-[#334F70] bg-[#F3F3F4] focus:outline-hidden"
             >
               <option value="all">Semua Level</option>
-              <option value="sparing_offline">Layak Sparing Offline (Lv. 5+)</option>
-              <option value="lomba_offline">Layak Lomba Offline (Lv. 10+)</option>
-              <option value="junior">Junior Debater (&lt; Lv. 5)</option>
+              <option value="sparing_offline">Layak Sparing Offline (Lv. {SPARRING_LEVEL}+)</option>
+              <option value="lomba_offline">Layak Lomba Offline (Lv. {LOMBA_LEVEL}+)</option>
+              <option value="junior">Belum Layak Sparing (&lt; Lv. {SPARRING_LEVEL})</option>
             </select>
           </div>
         </div>
@@ -123,7 +136,14 @@ export default function MonitoringAnggotaPage() {
               </thead>
               <tbody className="divide-y divide-[#F3F3F4] text-sm font-medium">
                 {filteredAnggota.map((mhs, index) => {
-                  const levelInfo = getLevelInfo(mhs.current_level);
+                  const levelDef = getLevelDefinition(mhs.current_level);
+                  const levelInfo = {
+                    level: levelDef.level,
+                    title: levelDef.label,
+                    badgeColor: getBadgeColor(levelDef.level),
+                    canSparingOffline: canSparringOffline(levelDef.level),
+                    canLombaOffline: canLombaOffline(levelDef.level),
+                  };
 
                   return (
                     <tr key={mhs.id_user} className="hover:bg-slate-50/80 transition duration-150">

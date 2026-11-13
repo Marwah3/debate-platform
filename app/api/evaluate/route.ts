@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import Groq from 'groq-sdk';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { getLevelFromXp } from '@/lib/level';
 
 interface FallacyItem {
   jenis: string;
@@ -424,9 +425,15 @@ export async function POST(request: Request) {
           },
         });
         if (user) {
-          await transaction.users.update({
+          const updatedUser = await transaction.users.update({
             where: { id_user: user.id_user },
             data: { total_xp: { increment: xpDiperoleh } },
+            select: { total_xp: true },
+          });
+          // Sinkronkan current_level agar panel admin sama dengan dasbor mahasiswa
+          await transaction.users.update({
+            where: { id_user: user.id_user },
+            data: { current_level: getLevelFromXp(updatedUser.total_xp) },
           });
         }
         return log;

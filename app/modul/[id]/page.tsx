@@ -32,7 +32,12 @@ export default function DetailModulPage({ params }: { params: Promise<{ id: stri
           return;
         }
 
-        const res = await fetch(`/api/modul/${targetId}`);
+        const res = await fetch(`/api/modul/${targetId}`, { cache: 'no-store' });
+        if (res.status === 403) {
+          // Bab masih terkunci untuk user ini, kembalikan ke dasbor
+          window.location.replace('/dashboard');
+          return;
+        }
         const data = await res.json();
 
         if (!res.ok) {

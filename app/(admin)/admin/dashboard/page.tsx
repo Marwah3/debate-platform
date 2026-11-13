@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, BookOpenCheck, ChartNoAxesColumnIncreasing, Medal, Users } from 'lucide-react';
+import { LOMBA_LEVEL, SPARRING_LEVEL } from '@/lib/level';
 
 interface DashboardData {
   totalMahasiswa: number;
@@ -169,7 +170,7 @@ export default function AdminDashboardPage() {
           {[
             {
               label: 'Sparing Offline',
-              level: 'Level 5+',
+              level: `Level ${SPARRING_LEVEL}+`,
               count: stats.totalLayakSparing,
               percentage: stats.tingkatKelayakanSparing,
               color: 'bg-[#52749A]',
@@ -177,7 +178,7 @@ export default function AdminDashboardPage() {
             },
             {
               label: 'Lomba Offline',
-              level: 'Level 10+',
+              level: `Level ${LOMBA_LEVEL}+`,
               count: stats.totalLayakLomba,
               percentage: stats.tingkatKelayakanLomba,
               color: 'bg-emerald-600',

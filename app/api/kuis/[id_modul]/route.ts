@@ -1,20 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { canAccessModul } from '@/lib/modulAccess';
+import { getLevelFromXp } from '@/lib/level';
 
-// Helper Function: Kalkulasi Level Berdasarkan Total XP (Level 1 - 10)
-function calculateLevel(totalXp: number): number {
-  if (totalXp >= 3000) return 10;
-  if (totalXp >= 2600) return 9;
-  if (totalXp >= 2200) return 8;
-  if (totalXp >= 1800) return 7;
-  if (totalXp >= 1400) return 6;
-  if (totalXp >= 1000) return 5;
-  if (totalXp >= 700)  return 4;
-  if (totalXp >= 400)  return 3;
-  if (totalXp >= 150)  return 2;
-  return 1;
-}
 
 // 1. MENGAMBIL DAFTAR SOAL KUIS (GET)
 export async function GET(
@@ -25,8 +14,16 @@ export async function GET(
     const unwrappedParams = await params;
     const idModulNum = Number(unwrappedParams?.id_modul);
 
+    const user = await getAuthenticatedUser();
+    if (!user) return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
     if (!Number.isInteger(idModulNum) || idModulNum < 1) {
       return NextResponse.json({ error: 'ID Modul tidak valid.' }, { status: 400 });
+    }
+
+    const currentModule = await prisma.moduls.findUnique({ where: { id_modul: idModulNum } });
+    if (!currentModule) return NextResponse.json({ error: 'Modul tidak ditemukan.' }, { status: 404 });
+    if (!(await canAccessModul(user, currentModule))) {
+      return NextResponse.json({ error: 'Modul ini masih terkunci.' }, { status: 403 });
     }
 
     // Ambil semua bank soal kuis yang terikat dengan ID Modul ini
@@ -59,7 +56,9 @@ export async function POST(
 
     const currentModule = await prisma.moduls.findUnique({ where: { id_modul: idModulNum } });
     if (!currentModule) return NextResponse.json({ error: 'Modul tidak ditemukan.' }, { status: 404 });
-    if (currentModule.status_lock) return NextResponse.json({ error: 'Modul ini masih terkunci.' }, { status: 403 });
+    if (!(await canAccessModul(user, currentModule))) {
+      return NextResponse.json({ error: 'Modul ini masih terkunci.' }, { status: 403 });
+    }
 
     const body = await request.json() as { jawaban?: unknown };
     if (!Array.isArray(body.jawaban)) {
@@ -120,12 +119,8 @@ export async function POST(
         },
       });
 
-      if (isLulus) {
-        await transaction.moduls.updateMany({
-          where: { urutan: (currentModule.urutan ?? 0) + 1 },
-          data: { status_lock: false },
-        });
-      }
+      // Unlock bab berikutnya kini per user via log_kuis (lihat lib/modulAccess.ts),
+      // tidak lagi mengubah moduls.status_lock secara global.
 
       if (earnedXp > 0) {
         const updatedUser = await transaction.users.update({
@@ -135,7 +130,7 @@ export async function POST(
         });
         await transaction.users.update({
           where: { id_user: userIdNum },
-          data: { current_level: calculateLevel(updatedUser.total_xp ?? 0) },
+          data: { current_level: getLevelFromXp(updatedUser.total_xp) },
         });
       }
       return earnedXp;

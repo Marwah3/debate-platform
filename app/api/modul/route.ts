@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAdminUser, getAuthenticatedUser } from '@/lib/auth';
+import { getPassedUrutan, isUrutanUnlocked } from '@/lib/modulAccess';
 
 // 1. [GET] Mengambil semua daftar materi silabus diurutkan berdasarkan bab
 export async function GET(request: Request) {
@@ -15,31 +16,24 @@ export async function GET(request: Request) {
       },
     });
 
+    // 2. Ambil riwayat kelulusan kuis milik user ini saja
     let completedModulIds: number[] = [];
+    let passedUrutan = new Set<number>();
 
-    // 2. Proteksi query log_kuis agar tidak memicu 500
     if (user.role !== 'admin') {
-      try {
-        const userLogs = await (prisma as any).log_kuis.findMany({
-          where: {
-            id_user: user.id_user,
-            is_lulus: true,
-          },
-          select: {
-            id_modul: true,
-          },
-        });
-        completedModulIds = userLogs.map((log: any) => log.id_modul);
-      } catch (logError) {
-        // Jika tabel log_kuis di DB belum ter-sync, abaikan tanpa membuat server crash
-        console.warn("⚠️ Warning: log_kuis belum terdeteksi, menampilkan modul default.");
-      }
+      const userLogs = await prisma.log_kuis.findMany({
+        where: { id_user: user.id_user, is_lulus: true },
+        select: { id_modul: true },
+      });
+      completedModulIds = userLogs.map((log) => log.id_modul);
+      passedUrutan = await getPassedUrutan(user.id_user);
     }
 
-    // 3. Format response dengan field `is_completed`
+    // 3. Format response dengan field `is_completed` & `is_unlocked` (per user)
     const formattedData = daftarMateri.map((m) => ({
       ...m,
       is_completed: completedModulIds.includes(m.id_modul),
+      is_unlocked: user.role === 'admin' || isUrutanUnlocked(m.urutan, passedUrutan),
     }));
 
     return NextResponse.json({ success: true, data: formattedData }, { status: 200 });

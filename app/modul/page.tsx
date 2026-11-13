@@ -1,5 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { getAuthenticatedUser } from '@/lib/auth';
+import { getPassedUrutan, isUrutanUnlocked } from '@/lib/modulAccess';
 
 // Fungsi untuk mengambil data langsung dari MySQL
 async function getSemuaModul() {
@@ -19,7 +22,13 @@ async function getSemuaModul() {
 }
 
 export default async function ModulPage() {
+  const user = await getAuthenticatedUser();
+  if (!user) redirect('/login');
+
   const daftarModul = await getSemuaModul();
+  const passedUrutan = user.role === 'admin' ? null : await getPassedUrutan(user.id_user);
+  const isLocked = (urutan: number | null) =>
+    passedUrutan !== null && !isUrutanUnlocked(urutan, passedUrutan);
 
   return (
     <div className="min-h-screen bg-slate-900 text-white p-8">
@@ -43,7 +52,7 @@ export default async function ModulPage() {
               </div>
 
               {/* Tombol Baca / Status Terkunci (Gamifikasi dasar) */}
-              {modul.status_lock ? (
+              {isLocked(modul.urutan) ? (
                 <span className="bg-slate-700 text-slate-500 px-4 py-2 rounded text-sm cursor-not-allowed">
                   🔒 Terkunci
                 </span>

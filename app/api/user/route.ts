@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { getLevelProgress } from '@/lib/level';
 
 export async function GET() {
   try {
@@ -9,11 +10,12 @@ export async function GET() {
       return NextResponse.json({ error: 'Login diperlukan.' }, { status: 401 });
     }
 
-    // Hitung persentase progress menuju level selanjutnya untuk komponen progress bar Tailwind
+    // Hitung progress menuju level selanjutnya berdasarkan batas XP di lib/level.ts
     const currentXp = user.total_xp || 0;
-    const xpCurrentLevel = currentXp % 100; // Sisa XP di level sekarang
-    const xpNextLevel = 100 - xpCurrentLevel; // Sisa XP yang dibutuhkan untuk naik level
-    const progressPercentage = xpCurrentLevel; // Karena kelipatan per 100 XP, sisa poin langsung menjadi persen
+    const progress = getLevelProgress(currentXp);
+    const xpCurrentLevel = currentXp - progress.prevTarget; // XP yang sudah dikumpulkan di level sekarang
+    const xpNextLevel = progress.isMax ? 0 : progress.nextTarget - currentXp; // Sisa XP untuk naik level
+    const progressPercentage = progress.percent;
 
     return NextResponse.json({
       success: true,

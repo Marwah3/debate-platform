@@ -3,20 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-
-// Helper Logic Kalkulasi Level 1 - 10 & Status Kualifikasi Kompetensi
-function getLevelInfo(totalXp: number = 0) {
-  if (totalXp >= 3000) return { level: 10, label: 'Level 10', badge: '🏆 Siap Lomba Offline', nextTarget: 3000, isMax: true };
-  if (totalXp >= 2600) return { level: 9,  label: 'Level 9',  badge: '⚔️ Layak Sparring Offline', nextTarget: 3000, isMax: false };
-  if (totalXp >= 2200) return { level: 8,  label: 'Level 8',  badge: '⚔️ Layak Sparring Offline', nextTarget: 2600, isMax: false };
-  if (totalXp >= 1800) return { level: 7,  label: 'Level 7',  badge: '⚔️ Layak Sparring Offline', nextTarget: 2200, isMax: false };
-  if (totalXp >= 1400) return { level: 6,  label: 'Level 6',  badge: '⚔️ Layak Sparring Offline', nextTarget: 1800, isMax: false };
-  if (totalXp >= 1000) return { level: 5,  label: 'Level 5',  badge: '⚔️ Layak Sparring Offline', nextTarget: 1400, isMax: false };
-  if (totalXp >= 700)  return { level: 4,  label: 'Level 4',  badge: '📚 Debater Mahir', nextTarget: 1000, isMax: false };
-  if (totalXp >= 400)  return { level: 3,  label: 'Level 3',  badge: '📚 Debater Menengah', nextTarget: 700,  isMax: false };
-  if (totalXp >= 150)  return { level: 2,  label: 'Level 2',  badge: '📚 Debater Dasar', nextTarget: 400,  isMax: false };
-  return { level: 1, label: 'Level 1', badge: '🌱 Pemula', nextTarget: 150, isMax: false };
-}
+import { getLevelProgress, LOMBA_LEVEL, MAX_LEVEL, SPARRING_LEVEL } from '@/lib/level';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -94,15 +81,8 @@ export default function DashboardPage() {
 
   // Kalkulasi Level & Progress XP
   const userXp = userData?.total_xp || 0;
-  const levelInfo = getLevelInfo(userXp);
-  
-  // Hitung persentase progress menuju level berikutnya
-  const prevLevelTarget = levelInfo.level === 1 ? 0 : [0, 0, 150, 400, 700, 1000, 1400, 1800, 2200, 2600, 3000][levelInfo.level];
-  const xpNeededInCurrentLevel = levelInfo.nextTarget - prevLevelTarget;
-  const xpGainedInCurrentLevel = Math.max(0, userXp - prevLevelTarget);
-  const progressPercent = levelInfo.isMax 
-    ? 100 
-    : Math.min(100, Math.round((xpGainedInCurrentLevel / xpNeededInCurrentLevel) * 100));
+  const levelInfo = getLevelProgress(userXp);
+  const progressPercent = levelInfo.percent;
 
   if (loading) {
     return (
@@ -152,14 +132,14 @@ export default function DashboardPage() {
               <h2 className="text-3xl font-black text-[#334F70] mt-1">LEVEL {levelInfo.level}</h2>
               <div className="mt-2">
                 <span className={`inline-block px-3 py-1 text-[11px] font-black rounded-full text-white ${
-                  levelInfo.level === 10 ? 'bg-emerald-600' : levelInfo.level >= 5 ? 'bg-amber-600' : 'bg-[#334F70]'
+                  levelInfo.level >= LOMBA_LEVEL ? 'bg-emerald-600' : levelInfo.level >= SPARRING_LEVEL ? 'bg-amber-600' : 'bg-[#334F70]'
                 }`}>
                   {levelInfo.badge}
                 </span>
               </div>
             </div>
             <p className="text-xs text-[#334F70]/80 mt-4 leading-relaxed">
-              Level 5 membuka akses <b>Sparring Offline</b>, sedangkan Level 10 kualifikasi <b>Lomba Offline</b>.
+              Level {SPARRING_LEVEL} membuka akses <b>Sparring Offline</b>, sedangkan Level {LOMBA_LEVEL} kualifikasi <b>Lomba Offline</b>.
             </p>
           </div>
 
@@ -189,7 +169,7 @@ export default function DashboardPage() {
             </div>
             <p className="text-xs text-[#334F70] font-bold">
               {levelInfo.isMax 
-                ? '🎉 Selamat! Kamu telah mencapai Level Maksimal (Level 10)!' 
+                ? `🎉 Selamat! Kamu telah mencapai Level Maksimal (Level ${MAX_LEVEL})!`
                 : `✨ Butuh ${levelInfo.nextTarget - userXp} XP lagi untuk naik ke Level ${levelInfo.level + 1}!`}
             </p>
           </div>
@@ -236,9 +216,7 @@ export default function DashboardPage() {
             {/* 2. GRID MATERI 2x2 */}
             <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-5 min-h-75">
               {currentModuls.map((modul) => {
-                const isUnlocked = 
-                  modul.urutan === 1 || 
-                  modul.status_lock === false;
+                const isUnlocked = modul.is_unlocked === true;
 
                 return (
                   <div 

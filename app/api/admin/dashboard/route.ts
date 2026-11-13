@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAdminUser } from '@/lib/auth';
+import { LOMBA_LEVEL, SPARRING_LEVEL } from '@/lib/level';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,8 +34,8 @@ export async function GET() {
       prisma.argumens.count(),
       prisma.motions.count(),
       prisma.argumens.aggregate({ _avg: { skor_AREL: true } }),
-      prisma.users.count({ where: { role: 'user', current_level: { gte: 5 } } }),
-      prisma.users.count({ where: { role: 'user', current_level: { gte: 10 } } }),
+      prisma.users.count({ where: { role: 'user', current_level: { gte: SPARRING_LEVEL } } }),
+      prisma.users.count({ where: { role: 'user', current_level: { gte: LOMBA_LEVEL } } }),
       prisma.argumens.findMany({
         where: { id_user: { not: null } },
         orderBy: [{ timestamp: 'desc' }, { id_argumen: 'desc' }],

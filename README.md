@@ -7,13 +7,9 @@ Install dependencies, configure `.env.local` (`DATABASE_URL`, `SESSION_SECRET`, 
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
+
+`npm run dev` starts both the Next.js dev server and the local RAG service (`rag_service`, port 8001) using the Python virtualenv in `.venv` and `RAG_API_KEY` from `.env.local`, so the AI Evaluator uses Chroma + Groq without a second terminal. If the RAG service is already running it is reused; if it cannot start, Next.js keeps running and the evaluator uses fallback mode. Use `npm run dev:next` for Next.js only, or `npm run dev:rag` for the RAG service only.
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 

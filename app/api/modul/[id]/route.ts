@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/auth';
+import { canAccessModul } from '@/lib/modulAccess';
 
 // [GET] Mengambil Detail 1 Modul Berdasarkan ID (/api/modul/[id])
 export async function GET(
@@ -30,6 +31,14 @@ export async function GET(
       return NextResponse.json(
         { success: false, error: 'Materi modul tidak ditemukan' },
         { status: 404 }
+      );
+    }
+
+    // Tolak akses langsung lewat URL ke bab yang masih terkunci untuk user ini
+    if (!(await canAccessModul(user, modul))) {
+      return NextResponse.json(
+        { success: false, error: 'Modul ini masih terkunci. Selesaikan kuis bab sebelumnya terlebih dahulu.' },
+        { status: 403 }
       );
     }
 
