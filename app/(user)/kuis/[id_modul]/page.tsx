@@ -141,7 +141,7 @@ export default function LembarKuisPage({ params }: { params: Promise<{ id_modul:
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
               {[
                 [`${benar} / ${questions.length}`, 'Jawaban benar', P.green],
-                [`${hasil.score}`, 'Skor kuis', P.orange],
+                [`${hasil.score}`, 'Skor kuis', P.primary],
                 [`+${hasil.xp_diperoleh} XP`, hasil.is_repeat ? 'XP hanya untuk lulus pertama' : 'Poin didapat', P.orange],
               ].map(([value, label, color]) => (
                 <div key={label} className="rounded-[20px] bg-white p-5">
@@ -205,7 +205,7 @@ export default function LembarKuisPage({ params }: { params: Promise<{ id_modul:
                     const huruf = opsiTeks.trim().charAt(0);
                     const selected = jawaban[soal.id_quiz] === huruf;
                     let cls = selected
-                      ? 'border-primary bg-orange/10 text-navy ring-2 ring-primary/15'
+                      ? 'border-primary bg-primary/10 text-navy ring-2 ring-primary/15'
                       : 'border-card-border text-muted-dark hover:border-cobalt';
                     if (koreksi) {
                       if (koreksi.correctAnswer === huruf) cls = 'border-green bg-success-bg text-success-strong';

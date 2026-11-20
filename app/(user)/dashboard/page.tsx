@@ -85,7 +85,7 @@ export default function DashboardPage() {
           <div className="relative max-w-xl">
             <span className="inline-flex rounded-full bg-white/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.09em]">{today}</span>
             <h1 className="mt-5 text-4xl font-extrabold tracking-[-0.04em] md:text-5xl">Ahlan, {userData?.nama || 'Debater'}! 👋</h1>
-            <p className="mt-3 font-medium text-white/85">Siap mengasah argumen AREL kamu hari ini?</p>
+            <p className="mt-3 font-medium text-white">Siap mengasah argumen AREL kamu hari ini?</p>
             {nextModul && (
               <ButtonLink href={`/modul/${nextModul.id_modul}`} variant="yellow" className="mt-6">
                 {completedCount === 0 ? 'Mulai belajar' : 'Lanjutkan belajar'} <ArrowRight size={16} />

@@ -132,7 +132,7 @@ export default function DetailModulPage({ params }: { params: Promise<{ id: stri
                 <div className="mt-4 space-y-2">
                   {parts.slice(1).map((part, i) => (
                     <p key={i} className="flex gap-2 text-xs font-bold leading-5 text-muted-dark">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] text-orange">{i + 1}</span>
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] text-primary">{i + 1}</span>
                       <span className="line-clamp-2">{splitTitle(part).title || `Sub-bab ${i + 1}`}</span>
                     </p>
                   ))}

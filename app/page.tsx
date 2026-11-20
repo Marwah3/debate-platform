@@ -246,12 +246,12 @@ export default function LandingPage() {
           <div className="relative z-10">
             <Tag color={P.green}>UKM Debat UNIDA Gontor</Tag>
             <h1 className="mt-5 max-w-[680px] text-[clamp(3rem,7vw,6.4rem)] font-extrabold leading-[0.92] tracking-[-0.06em] text-navy">
-              Pikiran tajam.
+              Argumen kuat.
               <br />
-              <span className="text-primary">Suara</span> yang <span className="text-pink">berani.</span>
+              Dimulai dari <span className="text-primary">sini.</span>
             </h1>
             <p className="mt-7 max-w-xl text-base font-medium leading-7 text-muted md:text-lg">
-              Mengasah kemampuan berpikir kritis, membangun karakter pemimpin, dan mencetak debater berprestasi tingkat nasional.
+              Platform latihan mandiri UKM Debat UNIDA Gontor: pelajari teori debat bab demi bab, uji pemahaman lewat kuis, dan dapatkan umpan balik AI untuk struktur argumenmu, kapan saja.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/login">
@@ -277,7 +277,7 @@ export default function LandingPage() {
               <img src={stats.hero_img || IMG.hero} alt="Kegiatan UKM Debat UNIDA Gontor" className="h-full w-full object-cover" />
             </div>
             <div className="absolute right-0 top-0 rotate-6 animate-bounce rounded-[24px] bg-yellow px-5 py-4 font-extrabold text-navy shadow-lg [animation-duration:3s]">
-              Speak up! <Mic2 className="ml-2 inline" size={18} />
+              Susun. Uji. Perbaiki. <Sparkles className="ml-1 inline" size={18} />
             </div>
             <div className="absolute bottom-10 right-0 rounded-[22px] border border-input bg-white p-4 shadow-xl max-sm:bottom-0">
               <div className="flex items-center gap-3">
@@ -310,9 +310,9 @@ export default function LandingPage() {
             <div className="text-center">
               <span className="inline-flex items-center rounded-full bg-white/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-white">Platform latihan</span>
               <h2 className="mt-4 text-4xl font-extrabold tracking-[-0.04em] text-white md:text-5xl">
-                Tumbuh, satu <span className="text-navy">argumen</span> setiap kali.
+                Tumbuh, satu <span className="underline decoration-yellow decoration-[5px] underline-offset-[10px]">argumen</span> setiap kali.
               </h2>
-              <p className="mx-auto mt-3 max-w-xl text-sm font-medium text-white/85">
+              <p className="mx-auto mt-3 max-w-xl text-sm font-medium text-white">
                 Latihan mandiri yang tetap berjalan walau sesi tatap muka batal.
               </p>
             </div>
@@ -524,19 +524,19 @@ export default function LandingPage() {
             <div>
               <Tag color={P.green}>Siap berlatih?</Tag>
               <h2 className="mt-4 max-w-2xl text-4xl font-extrabold leading-[1.04] tracking-[-0.04em] text-navy md:text-6xl">
-                Bawa rasa ingin tahu. Pulang dengan <span className="text-green">keberanian.</span>
+                Latih logikamu sebelum naik ke <span className="text-green">podium.</span>
               </h2>
               <p className="mt-5 max-w-xl font-medium leading-7 text-muted">
-                Tidak perlu sudah jago bicara. Kamu hanya perlu siap belajar, mendengar, dan mencoba.
+                Mulai dari dasar, belajar sesuai ritmemu, lalu bawa argumen yang sudah matang ke sesi sparring bersama UKM.
               </p>
             </div>
             <div className="rounded-[26px] bg-primary p-7 text-white shadow-cta">
-              <h3 className="text-2xl font-extrabold">Ready to speak up?</h3>
-              <p className="mt-2 text-sm font-medium text-white/80">Buat akun dan buka materi debat pertamamu hari ini.</p>
+              <h3 className="text-2xl font-extrabold">Siap mulai berlatih?</h3>
+              <p className="mt-2 text-sm font-medium text-white">Buat akun dan buka materi debat pertamamu hari ini.</p>
               <ButtonLink href="/register" variant="yellow" className="mt-6 w-full">
                 Daftar sekarang <ArrowRight size={16} />
               </ButtonLink>
-              <Link href="/login" className="mt-4 block text-center text-sm font-extrabold text-white/90 underline-offset-4 hover:underline">
+              <Link href="/login" className="mt-4 block text-center text-sm font-extrabold text-white underline-offset-4 hover:underline">
                 Sudah punya akun? Masuk
               </Link>
             </div>
@@ -548,7 +548,10 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-8 md:flex-row">
           <div>
             <div className="text-xl font-extrabold">MUNA Debate</div>
-            <p className="mt-2 max-w-sm text-sm font-medium text-white/60">UKM Debat Universitas Darussalam Gontor. Berpikir jernih, berbicara bermakna.</p>
+            <p className="mt-2 max-w-sm text-sm font-medium text-white/60">UKM Debat Universitas Darussalam Gontor. Berpikir jernih, berargumen bermakna.</p>
+            <p className="mt-3 max-w-sm text-xs font-medium leading-5 text-white/45">
+              MUNA, dari munāẓarah (<span lang="ar" dir="rtl">مناظرة</span>), artinya debat, sekaligus munā (<span lang="ar" dir="rtl">مُنى</span>), harapan, agar setiap anggota tumbuh menjadi debater yang dicita-citakan.
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-12 text-sm">
             <div>

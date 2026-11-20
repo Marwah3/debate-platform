@@ -33,7 +33,7 @@ export default function AuthShell({
           <div className="mb-5 h-2 w-16 rounded-full bg-yellow" />
           <p className="max-w-xl text-4xl font-extrabold leading-tight tracking-[-0.035em]">
             {register
-              ? 'Setiap suara hebat dimulai dari keberanian untuk mencoba.'
+              ? 'Setiap argumen hebat dimulai dari struktur yang jelas.'
               : 'Selamat datang kembali di ruang tumbuh para pemikir.'}
           </p>
           <p className="mt-4 text-sm font-bold text-white/75">MUNA Debate · UKM Debat UNIDA Gontor</p>
