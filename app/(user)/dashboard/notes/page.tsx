@@ -1,20 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, NotebookPen, Plus, Trash2 } from 'lucide-react';
+import AppNav from '@/components/muna/AppNav';
+import { ACCENTS, Alert, Button, P, Tag, inputClass } from '@/components/muna/ui';
+
+type Catatan = { id_note: number; judul_catatan: string; isi_catatan: string; created_at: string };
 
 export default function NotesPage() {
-  const [notesList, setNotesList] = useState<any[]>([]);
+  const [notesList, setNotesList] = useState<Catatan[]>([]);
   const [judul, setJudul] = useState('');
   const [isi, setIsi] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const fetchCatatan = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/notes', { cache: 'no-store' });
-      const json = await res.json();
+      const json = await (await fetch('/api/notes', { cache: 'no-store' })).json();
       if (json.success) setNotesList(json.data);
     } catch (err) {
       console.error('Gagal memuat catatan:', err);
@@ -26,8 +31,7 @@ export default function NotesPage() {
   useEffect(() => {
     const verifySession = async () => {
       try {
-        const response = await fetch('/api/auth/session', { cache: 'no-store' });
-        const session = await response.json();
+        const session = await (await fetch('/api/auth/session', { cache: 'no-store' })).json();
         if (!session.authenticated) {
           window.location.href = '/login';
           return;
@@ -42,39 +46,39 @@ export default function NotesPage() {
 
   const handleSimpanCatatan = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!judul.trim() || !isi.trim()) return alert('Judul dan isi catatan tidak boleh kosong!');
-    
+    setErrorMsg('');
+    if (!judul.trim() || !isi.trim()) {
+      setErrorMsg('Judul dan isi catatan tidak boleh kosong.');
+      return;
+    }
     try {
       setSubmitting(true);
-      const res = await fetch('/api/notes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          judul_catatan: judul,
-          isi_catatan: isi
+      const json = await (
+        await fetch('/api/notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ judul_catatan: judul, isi_catatan: isi }),
         })
-      });
-      const json = await res.json();
+      ).json();
       if (json.success) {
         setJudul('');
         setIsi('');
         fetchCatatan();
       } else {
-        alert(json.error || 'Gagal menyimpan catatan.');
+        setErrorMsg(json.error || 'Gagal menyimpan catatan.');
       }
     } catch (err) {
       console.error('Error saat menyimpan catatan:', err);
-      alert('Terjadi kesalahan jaringan sistem backend.');
+      setErrorMsg('Terjadi kesalahan jaringan.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleHapusCatatan = async (idNote: number) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus catatan evaluasi ini?')) return;
+    if (!confirm('Hapus catatan ini?')) return;
     try {
-      const res = await fetch(`/api/notes?id_note=${idNote}`, { method: 'DELETE' });
-      const json = await res.json();
+      const json = await (await fetch(`/api/notes?id_note=${idNote}`, { method: 'DELETE' })).json();
       if (json.success) fetchCatatan();
     } catch (err) {
       console.error('Error saat menghapus catatan:', err);
@@ -82,88 +86,69 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] p-6 md:p-12">
-      <div className="max-w-4xl mx-auto space-y-8">
-        
-        {/* Header Navigasi */}
-        <div className="flex justify-between items-center">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-black tracking-tight">📝 Buku Catatan Evaluasi Mandiri</h1>
-            <p className="text-xs text-slate-500 font-medium">Simpan mosi sulit, strategi jitu, dan hasil koreksi penting dari Juri AI di sini.</p>
-          </div>
-          <Link href="/dashboard" className="px-4 py-2 bg-white border border-[#C8D8E8] text-sm font-bold rounded-xl hover:bg-slate-50 shadow-xs transition">
-            ← Kembali ke Dasbor
-          </Link>
+    <div className="min-h-screen bg-sand text-ink">
+      <AppNav />
+      <main className="mx-auto max-w-6xl px-5 py-10 md:px-8">
+        <Link href="/dashboard" className="flex w-fit items-center gap-2 text-sm font-extrabold text-muted hover:text-primary">
+          <ArrowLeft size={15} /> Kembali ke dasbor
+        </Link>
+        <div className="mt-7">
+          <Tag color={P.green}>Buku catatan</Tag>
+          <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.04em] text-navy">Catatan evaluasi mandiri.</h1>
+          <p className="mt-2 font-medium text-muted">Simpan mosi sulit, strategi, dan koreksi penting dari juri AI.</p>
         </div>
 
-        {/* Form Pembuatan Catatan */}
-        <form onSubmit={handleSimpanCatatan} className="bg-white p-6 rounded-2xl border border-[#C8D8E8] shadow-md space-y-4">
-          <h2 className="text-md font-extrabold text-[#334F70] flex items-center gap-2">
-            <span>🖋️</span> Tulis Catatan Baru
-          </h2>
-          <div className="space-y-3">
-            <input
-              type="text"
-              placeholder="Judul Catatan (Contoh: Evaluasi Mosi Ekonomi Halal)"
-              value={judul}
-              onChange={(e) => setJudul(e.target.value)}
-              className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm focus:outline-hidden focus:border-[#7EA0CF] font-bold"
-            />
-            <textarea
-              placeholder="Tulis detail catatan, strategi AREL baru, atau kekurangan argumenmu..."
-              value={isi}
-              rows={4}
-              onChange={(e) => setIsi(e.target.value)}
-              className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm focus:outline-hidden focus:border-[#7EA0CF] leading-relaxed"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full md:w-auto px-6 py-3 bg-[#334F70] hover:bg-[#253a54] text-white text-sm font-black rounded-xl shadow-sm transition disabled:opacity-50"
-          >
-            {submitting ? 'Menyimpan...' : 'Simpan ke Buku Catatan'}
-          </button>
-        </form>
+        <div className="mt-8 grid gap-6 lg:grid-cols-[360px_1fr]">
+          <form onSubmit={handleSimpanCatatan} className="h-fit rounded-[22px] border border-line bg-white p-6 shadow-sm">
+            <h2 className="flex items-center gap-2 text-xl font-extrabold text-navy"><Plus className="text-orange" /> Catatan baru</h2>
+            <label className="mt-5 block text-sm font-extrabold text-navy" htmlFor="note-judul">
+              Judul
+              <input id="note-judul" type="text" value={judul} onChange={(e) => setJudul(e.target.value)} placeholder="Contoh: Evaluasi mosi ekonomi halal" className={inputClass} />
+            </label>
+            <label className="mt-4 block text-sm font-extrabold text-navy" htmlFor="note-isi">
+              Isi catatan
+              <textarea id="note-isi" value={isi} rows={6} onChange={(e) => setIsi(e.target.value)} placeholder="Strategi AREL, kekurangan argumen, atau hal yang ingin diingat..." className={`${inputClass} resize-y leading-6`} />
+            </label>
+            {errorMsg && <div className="mt-4"><Alert>{errorMsg}</Alert></div>}
+            <Button type="submit" className="mt-5 w-full" disabled={submitting}>
+              {submitting ? 'Menyimpan...' : 'Simpan catatan'}
+            </Button>
+          </form>
 
-        {/* Daftar Catatan Tersimpan */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-black text-[#334F70]">📚 Koleksi Catatan Kamu</h2>
-          
-          {loading ? (
-            <p className="text-sm font-bold animate-pulse text-slate-400">Membuka lembaran catatan...</p>
-          ) : notesList.length === 0 ? (
-            <div className="p-8 bg-[#C8D8E8]/30 border border-[#C8D8E8] rounded-2xl text-center">
-              <p className="text-sm font-medium text-slate-500">Buku catatan masih kosong. Mulai tulis catatan evaluasi pertamamu di atas!</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {notesList.map((catatan) => (
-                <div key={catatan.id_note} className="bg-white p-6 rounded-2xl border border-[#C8D8E8] shadow-xs flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-start gap-2">
-                      <h3 className="font-extrabold text-base text-[#334F70] line-clamp-1">{catatan.judul_catatan}</h3>
+          <section>
+            {loading ? (
+              <p className="animate-pulse text-sm font-bold text-gray-light">Membuka lembaran catatan...</p>
+            ) : notesList.length === 0 ? (
+              <div className="flex flex-col items-center rounded-[22px] border border-dashed border-input bg-white/70 p-10 text-center">
+                <NotebookPen className="text-cobalt" size={32} />
+                <p className="mt-3 text-sm font-bold text-muted">Buku catatan masih kosong. Tulis catatan pertamamu.</p>
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2">
+                {notesList.map((catatan, i) => (
+                  <article key={catatan.id_note} className="rounded-[22px] border border-line bg-white p-6" style={{ borderTop: `5px solid ${ACCENTS[i % ACCENTS.length]}` }}>
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="line-clamp-2 text-lg font-extrabold text-navy">{catatan.judul_catatan}</h3>
                       <button
-                        onClick={() => handleHapusCatatan(catatan.id_note)}
-                        className="text-slate-400 hover:text-red-500 transition text-sm p-1"
-                        title="Hapus Catatan"
                         type="button"
+                        onClick={() => handleHapusCatatan(catatan.id_note)}
+                        className="shrink-0 rounded-xl bg-error-bg p-2 text-recording hover:bg-error-soft"
+                        aria-label="Hapus catatan"
                       >
-                        🗑️
+                        <Trash2 size={15} />
                       </button>
                     </div>
-                    <p className="text-xs text-slate-400 font-semibold">
+                    <p className="mt-1 text-xs font-bold text-gray-light">
                       {new Date(catatan.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
                     </p>
-                    <p className="text-sm text-slate-600 whitespace-pre-line leading-relaxed">{catatan.isi_catatan}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+                    <p className="mt-3 whitespace-pre-line text-sm font-medium leading-6 text-muted-dark">{catatan.isi_catatan}</p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
-
-      </div>
+      </main>
     </div>
   );
 }

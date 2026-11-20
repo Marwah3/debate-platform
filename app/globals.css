@@ -1,26 +1,82 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Nunito+Sans:opsz,wght@6..12,700;6..12,800;6..12,900&display=swap");
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: var(--color-cream);
+  --foreground: var(--color-ink);
+}
+
+@theme {
+  --color-primary: #34808c;
+  --color-primary-dark: #235f69;
+  --color-section: #4b7d86;
+  --color-orange: #e98647;
+  --color-white: #ffffff;
+  --color-navy: #294653;
+  --color-cobalt: #78abb0;
+  --color-cream: #fff9f0;
+  --color-sand: #fbf6ee;
+  --color-ice: #e3f1f2;
+  --color-pink: #eaa08e;
+  --color-green: #73a98e;
+  --color-yellow: #f6c66d;
+  --color-yellow-dark: #dda954;
+  --color-ink: #233b44;
+  --color-muted: #6f7f82;
+  --color-muted-dark: #596d72;
+  --color-muted-nav: #617378;
+  --color-disabled: #839093;
+  --color-subtle: #8c999a;
+  --color-gray-light: #9da8a8;
+  --color-gray-placeholder: #a8b0af;
+  --color-gray-icon: #aab3b1;
+  --color-input: #e3d9ce;
+  --color-line: #e5ded4;
+  --color-card-border: #e8e1d8;
+  --color-panel: #ece5db;
+  --color-panel-border: #f0e9df;
+  --color-error-border: #f3c9be;
+  --color-error-bg: #fde9e4;
+  --color-error-soft: #f8d4cb;
+  --color-error-text: #a9462f;
+  --color-warning-border: #f3dfae;
+  --color-warning-bg: #fdf5e1;
+  --color-warning-text: #8a6516;
+  --color-recording: #c85e48;
+  --color-ice-hover: #dcebe7;
+  --color-neutral-soft: #f3eee7;
+  --color-pink-soft: #f6ddd5;
+  --color-quiz-cream: #fbe7c6;
+  --color-form-cream: #fcf8f2;
+  --color-success-border: #cde3d8;
+  --color-success-bg: #e6f2ec;
+  --color-success-text: #3f7a5e;
+  --color-success-strong: #2f6b4f;
+  --shadow-button: 0 5px 0 var(--color-primary-dark);
+  --shadow-button-hover: 0 7px 0 var(--color-primary-dark);
+  --shadow-button-yellow: 0 5px 0 var(--color-yellow-dark);
+  --shadow-card-active: 0 8px 25px rgb(52 128 140 / 12%);
+  --shadow-card: 0 8px 30px rgb(36 55 101 / 6%);
+  --shadow-error: 0 9px 0 var(--color-pink);
+  --shadow-cta: 10px 10px 0 var(--color-yellow);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+h1, h2, h3, h4 {
+  font-family: "Nunito Sans", "DM Sans", ui-sans-serif, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }

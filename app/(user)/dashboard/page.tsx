@@ -1,309 +1,231 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, BookOpen, Check, Lock, NotebookPen, Sparkles, Trophy, Zap } from 'lucide-react';
+import AppNav from '@/components/muna/AppNav';
+import { ACCENTS, ButtonLink, P, Tag } from '@/components/muna/ui';
 import { getLevelProgress, LOMBA_LEVEL, MAX_LEVEL, SPARRING_LEVEL } from '@/lib/level';
+
+type UserData = {
+  nama?: string;
+  total_xp?: number | null;
+};
+
+type Modul = {
+  id_modul: number;
+  judul: string;
+  urutan: number;
+  is_completed: boolean;
+  is_unlocked: boolean;
+};
+
+const LAB_PHOTO = 'https://images.unsplash.com/photo-1660796046943-ae52067e019f?fit=max&fm=jpg&q=80&w=1080';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const [userData, setUserData] = useState<any>(null);
-  const [modules, setModules] = useState<any[]>([]);
+  const [userData, setUserData] = useState<UserData | null>(null);
+  const [modules, setModules] = useState<Modul[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-
-  // State Carousel Swipe Per 4 Modul (2x2 Grid)
-  const [currentPage, setCurrentPage] = useState(0);
-  const itemsPerPage = 4;
 
   useEffect(() => {
     const fetchDataDasbor = async () => {
       try {
         setLoading(true);
-        const sessionResponse = await fetch('/api/auth/session', { cache: 'no-store' });
-        const session = await sessionResponse.json();
+        const session = await (await fetch('/api/auth/session', { cache: 'no-store' })).json();
         if (!session.authenticated) {
           router.replace('/login');
           return;
         }
-        // Fetch User Data
-        const resUser = await fetch('/api/user', { cache: 'no-store' });
-        const resUserData = await resUser.json();
-        if (resUserData.success) {
-          setUserData(resUserData.data);
-        }
 
-        // Fetch Modul + Status Kuis User Specific
-        const resModul = await fetch('/api/modul', { cache: 'no-store' });
-        const resModulData = await resModul.json();
-        if (resModulData.success) {
-          const sorted = [...resModulData.data].sort((a: any, b: any) => a.urutan - b.urutan);
-          setModules(sorted);
-        } else {
-          throw new Error(resModulData.error || 'Gagal mengambil data modul.');
-        }
+        const resUserData = await (await fetch('/api/user', { cache: 'no-store' })).json();
+        if (resUserData.success) setUserData(resUserData.data);
 
-      } catch (err: any) {
-        console.error("❌ Gagal memuat data dasbor:", err);
-        setErrorMsg(err.message || 'Terjadi kesalahan jaringan.');
+        const resModulData = await (await fetch('/api/modul', { cache: 'no-store' })).json();
+        if (!resModulData.success) throw new Error(resModulData.error || 'Gagal mengambil data modul.');
+        setModules([...resModulData.data].sort((a: Modul, b: Modul) => a.urutan - b.urutan));
+      } catch (err: unknown) {
+        console.error('Gagal memuat data dasbor:', err);
+        setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan jaringan.');
       } finally {
         setLoading(false);
       }
     };
-
     fetchDataDasbor();
   }, [router]);
 
-  // Kalkulasi Pagination
-  const totalPages = Math.ceil(modules.length / itemsPerPage);
-  
-  const currentModuls = modules.slice(
-    currentPage * itemsPerPage,
-    (currentPage + 1) * itemsPerPage
-  );
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages - 1) setCurrentPage((prev) => prev + 1);
-  };
-
-  const handlePrevPage = () => {
-    if (currentPage > 0) setCurrentPage((prev) => prev - 1);
-  };
-
-  // Logout
-  const handleLogout = () => {
-    if (confirm('Apakah Anda yakin ingin keluar dari dashboard?')) {
-      void fetch('/api/auth/logout', { method: 'POST' }).finally(() => {
-        window.location.href = '/';
-      });
-    }
-  };
-
-  // Kalkulasi Level & Progress XP
   const userXp = userData?.total_xp || 0;
   const levelInfo = getLevelProgress(userXp);
-  const progressPercent = levelInfo.percent;
+  const completedCount = modules.filter((m) => m.is_completed).length;
+  // Bab yang disarankan: bab terbuka pertama yang kuisnya belum lulus
+  const nextModul = useMemo(
+    () => modules.find((m) => m.is_unlocked && !m.is_completed) ?? modules.find((m) => m.is_unlocked),
+    [modules]
+  );
+  const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] flex items-center justify-center">
-        <p className="text-[#334F70] font-bold animate-pulse text-lg">Memuat Status Kompetensi Debat...</p>
+      <div className="flex min-h-screen items-center justify-center bg-sand">
+        <p className="animate-pulse text-lg font-extrabold text-navy">Memuat dasbor...</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] p-6 md:p-12 font-sans">
-      <div className="max-w-5xl mx-auto space-y-8">
-        
-        {/* Banner Selamat Datang */}
-        <div className="bg-linear-to-r from-[#334F70] to-[#7EA0CF] p-8 rounded-2xl shadow-md text-white flex justify-between items-center">
-          <div className="space-y-1">
-            <h1 className="text-3xl font-black tracking-tight">Ahlan Wa Sahlan, {userData?.nama || 'Debater'}! 👋</h1>
-            <p className="text-[#C8D8E8] text-sm font-medium">Siap mengasah argumen AREL kamu hari ini? Tingkatkan levelmu untuk menjadi Debater Utama.</p>
+    <div className="min-h-screen bg-sand text-ink">
+      <AppNav showHome={false} />
+      <main className="mx-auto max-w-6xl px-5 py-8 md:px-8">
+        {/* ── SAPAAN ── */}
+        <section className="relative overflow-hidden rounded-[28px] bg-primary p-7 text-white md:p-10">
+          <div className="absolute -right-10 -top-24 h-72 w-72 rounded-full bg-yellow" />
+          <div className="absolute right-24 top-12 h-36 w-36 rounded-full border-[24px] border-pink opacity-80 max-sm:hidden" />
+          <div className="relative max-w-xl">
+            <span className="inline-flex rounded-full bg-white/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.09em]">{today}</span>
+            <h1 className="mt-5 text-4xl font-extrabold tracking-[-0.04em] md:text-5xl">Ahlan, {userData?.nama || 'Debater'}! 👋</h1>
+            <p className="mt-3 font-medium text-white/85">Siap mengasah argumen AREL kamu hari ini?</p>
+            {nextModul && (
+              <ButtonLink href={`/modul/${nextModul.id_modul}`} variant="yellow" className="mt-6">
+                {completedCount === 0 ? 'Mulai belajar' : 'Lanjutkan belajar'} <ArrowRight size={16} />
+              </ButtonLink>
+            )}
           </div>
-          
-          <button
-            onClick={handleLogout}
-            title="Keluar Akun"
-            className="p-3 bg-white/10 hover:bg-white/20 text-white rounded-xl transition border border-white/10 group flex items-center justify-center shadow-xs cursor-pointer"
-          >
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
-              fill="none" 
-              viewBox="0 0 24 24" 
-              strokeWidth="2.5" 
-              stroke="currentColor" 
-              className="w-6 h-6 group-hover:translate-x-0.5 transition-transform duration-150"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M18 12H9m9 0l-3-3m3 3l-3 3" />
-            </svg>
-          </button>
-        </div>
+        </section>
 
-        {/* Baris Kartu Status Gamifikasi */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Kartu Level */}
-          <div className="bg-[#C8D8E8] p-6 rounded-xl border border-[#7EA0CF]/40 flex flex-col justify-between shadow-xs">
-            <div>
-              <span className="text-xs font-bold uppercase text-[#334F70]/70 tracking-wider">Peringkat Kompetensi</span>
-              <h2 className="text-3xl font-black text-[#334F70] mt-1">LEVEL {levelInfo.level}</h2>
-              <div className="mt-2">
-                <span className={`inline-block px-3 py-1 text-[11px] font-black rounded-full text-white ${
-                  levelInfo.level >= LOMBA_LEVEL ? 'bg-emerald-600' : levelInfo.level >= SPARRING_LEVEL ? 'bg-amber-600' : 'bg-[#334F70]'
-                }`}>
-                  {levelInfo.badge}
-                </span>
+        {/* ── STATUS GAMIFIKASI ── */}
+        <section className="mt-5 grid gap-4 sm:grid-cols-3">
+          {[
+            { icon: <Trophy size={21} />, value: `Level ${levelInfo.level}`, label: levelInfo.badge, color: P.pink },
+            { icon: <Zap size={21} />, value: `${userXp} XP`, label: 'Total pengalaman', color: P.orange },
+            { icon: <BookOpen size={21} />, value: `${completedCount} / ${modules.length}`, label: 'Bab selesai', color: P.green },
+          ].map(({ icon, value, label, color }) => (
+            <div key={value} className="flex items-center gap-4 rounded-[20px] border border-card-border bg-white p-5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[15px] text-white" style={{ backgroundColor: color }}>
+                {icon}
+              </span>
+              <div className="min-w-0">
+                <strong className="text-xl text-navy">{value}</strong>
+                <p className="truncate text-xs font-bold text-muted">{label}</p>
               </div>
             </div>
-            <p className="text-xs text-[#334F70]/80 mt-4 leading-relaxed">
-              Level {SPARRING_LEVEL} membuka akses <b>Sparring Offline</b>, sedangkan Level {LOMBA_LEVEL} kualifikasi <b>Lomba Offline</b>.
+          ))}
+        </section>
+
+        {/* ── PROGRES LEVEL ── */}
+        <section className="mt-4 rounded-[20px] border border-card-border bg-white p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-sm font-extrabold text-navy">
+              {levelInfo.isMax
+                ? `Selamat! Kamu sudah mencapai Level ${MAX_LEVEL}.`
+                : `${levelInfo.nextTarget - userXp} XP lagi menuju Level ${levelInfo.level + 1}`}
             </p>
-          </div>
-
-          {/* Kartu XP */}
-          <div className="bg-[#C8D8E8] p-6 rounded-xl border border-[#7EA0CF]/40 flex flex-col justify-between shadow-xs">
-            <div>
-              <span className="text-xs font-bold uppercase text-[#334F70]/70 tracking-wider">Akumulasi Pengalaman</span>
-              <h2 className="text-3xl font-black text-[#334F70] mt-1">{userXp} <span className="text-sm font-normal text-[#334F70]/80">XP</span></h2>
-            </div>
-            <p className="text-xs text-[#334F70]/80 mt-4 leading-relaxed">XP didapatkan dari kelulusan kuis materi dan akurasi evaluasi argumen AREL oleh AI.</p>
-          </div>
-
-          {/* Kartu Progress Bar */}
-          <div className="bg-[#C8D8E8] p-6 rounded-xl border border-[#7EA0CF]/40 flex flex-col justify-between space-y-4 shadow-xs">
-            <div>
-              <span className="text-xs font-bold uppercase text-[#334F70]/70 tracking-wider">Progress Menuju Level</span>
-              <div className="flex justify-between text-xs font-bold text-[#334F70] mt-2 mb-1">
-                <span>{userXp} / {levelInfo.nextTarget} XP</span>
-                <span>{progressPercent}%</span>
-              </div>
-              <div className="w-full bg-[#F3F3F4] rounded-full h-3 overflow-hidden border border-[#7EA0CF]/30">
-                <div 
-                  className="bg-[#334F70] h-full rounded-full transition-all duration-500"
-                 style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-            <p className="text-xs text-[#334F70] font-bold">
-              {levelInfo.isMax 
-                ? `🎉 Selamat! Kamu telah mencapai Level Maksimal (Level ${MAX_LEVEL})!`
-                : `✨ Butuh ${levelInfo.nextTarget - userXp} XP lagi untuk naik ke Level ${levelInfo.level + 1}!`}
-            </p>
-          </div>
-
-        </div>
-
-        {/* Section List Modul Dinamis */}
-        <div className="space-y-4">
-          
-          {/* Header Section */}
-          <div className="flex items-center gap-3">
-            <h2 className="text-xl font-black text-[#334F70] flex items-center gap-2">
-              <span>📖</span> Alur Pembelajaran Silabus Debat
-            </h2>
-            <span className="bg-[#F6EFCC] text-[#334F70] font-black text-xs px-3 py-1 rounded-full border border-[#7EA0CF]/30">
-              {modules.length} Bab
+            <span className="text-xs font-extrabold text-muted">
+              {userXp} / {levelInfo.nextTarget} XP · {levelInfo.percent}%
             </span>
           </div>
-
-          {errorMsg && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-              ⚠️ {errorMsg}
-            </div>
-          )}
-
-          {/* Wrapper Carousel */}
-          <div className="flex items-center gap-3 md:gap-4">
-
-            {/* 1. TOMBOL PANAH KIRI */}
-            <div className="w-12 flex justify-center shrink-0">
-              {currentPage > 0 ? (
-                <button
-                  onClick={handlePrevPage}
-                  title="Materi Sebelumnya"
-                  className="w-11 h-11 rounded-full bg-[#334F70] hover:bg-[#283e58] text-white flex items-center justify-center shadow-md transition-all duration-200 hover:scale-105 cursor-pointer"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="3" stroke="currentColor" className="w-5 h-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-                  </svg>
-                </button>
-              ) : null}
-            </div>
-
-            {/* 2. GRID MATERI 2x2 */}
-            <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-5 min-h-75">
-              {currentModuls.map((modul) => {
-                const isUnlocked = modul.is_unlocked === true;
-
-                return (
-                  <div 
-                    key={modul.id_modul}
-                    className={`bg-white rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden shadow-xs ${
-                      !isUnlocked 
-                        ? 'border-[#C8D8E8] opacity-75' 
-                        : 'border-[#C8D8E8] hover:border-[#7EA0CF] hover:shadow-md'
-                    }`}
-                  >
-                    <div className="p-6 space-y-3">
-                      <div className="flex justify-between items-center">
-                        <span className="text-[11px] font-black text-[#334F70] uppercase tracking-wider bg-[#C8D8E8]/60 px-3 py-1 rounded-lg">
-                          Kelas Teori Debat
-                        </span>
-                        
-                        {modul.is_completed ? (
-                          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                            ✅ Selesai (Lulus)
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold text-slate-400">
-                            Urutan {modul.urutan}
-                          </span>
-                        )}
-                      </div>
-
-                      <h3 className="text-lg font-extrabold text-[#334F70] line-clamp-2 leading-snug">
-                        {modul.judul}
-                      </h3>
-                    </div>
-
-                    <div className="p-6 pt-0">
-                      {!isUnlocked ? (
-                        <div className="w-full py-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-center text-xs font-bold text-slate-400 flex items-center justify-center gap-2 cursor-not-allowed">
-                          <span>🔒</span> Modul Terkunci (Selesaikan Kuis Bab {modul.urutan - 1})
-                        </div>
-                      ) : (
-                        <Link 
-                          href={`/modul/${modul.id_modul}`}
-                          className="block w-full py-3 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white text-center text-xs font-black rounded-xl transition shadow-xs"
-                        >
-                          Buka Materi Pembelajaran →
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* 3. TOMBOL PANAH KANAN */}
-            <div className="w-12 flex justify-center shrink-0">
-              {currentPage < totalPages - 1 ? (
-                <button
-                  onClick={handleNextPage}
-                  title="Materi Selanjutnya"
-                  className="w-11 h-11 rounded-full bg-[#334F70] hover:bg-[#283e58] text-white flex items-center justify-center shadow-md transition-all duration-200 hover:scale-105 cursor-pointer"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="3" stroke="currentColor" className="w-5 h-5">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-                  </svg>
-                </button>
-              ) : null}
-            </div>
-
+          <div className="mt-3 h-3 overflow-hidden rounded-full bg-neutral-soft">
+            <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${levelInfo.percent}%` }} />
           </div>
+          <p className="mt-3 text-xs font-medium text-muted">
+            XP didapat dari kelulusan kuis dan evaluasi argumen. Level {SPARRING_LEVEL} membuka <b>sparring offline</b>, Level {LOMBA_LEVEL} kualifikasi <b>lomba offline</b>.
+          </p>
+        </section>
+
+        {/* ── SILABUS ── */}
+        <div className="mt-10 flex items-end justify-between">
+          <div>
+            <Tag>Learning path</Tag>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-[-0.04em] text-navy">Silabus debat.</h2>
+          </div>
+          <span className="text-xs font-extrabold text-muted">{completedCount} dari {modules.length} bab</span>
         </div>
 
-        {/* Akses Pintasan Cepat Buku Catatan */}
-        <div className="w-full mb-4">
-          <Link 
-            href="/dashboard/notes" 
-            className="block w-full bg-white border border-[#C8D8E8] hover:bg-slate-50 p-4 rounded-xl text-center font-black text-[#334F70] shadow-sm transition"
-          >
-            📝 Buka Buku Catatan Evaluasi Mandiri
-          </Link>
-        </div>
+        {errorMsg && (
+          <p role="alert" className="mt-5 rounded-[16px] border border-error-border bg-error-bg px-4 py-3 text-sm font-bold text-error-text">
+            {errorMsg}
+          </p>
+        )}
 
-        {/* Akses Pintasan Cepat Laboratorium AI */}
-        <div className="pt-2">
-          <Link href="/praktik" className="block w-full bg-linear-to-r from-[#334F70] to-[#7EA0CF] hover:opacity-95 p-4 rounded-xl text-center font-black text-white shadow-md shadow-[#334F70]/10 transition">
-            🎙️ Masuk Laboratorium Evaluator Debat AI (RAG)
-          </Link>
-        </div>
+        <section className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {modules.map((modul, i) => {
+            const open = modul.is_unlocked;
+            const color = ACCENTS[i % ACCENTS.length];
+            const card = (
+              <article
+                className={`relative flex h-full min-h-[220px] flex-col rounded-[22px] border p-5 transition ${
+                  open ? 'border-primary bg-white shadow-card-active hover:-translate-y-1' : 'border-card-border bg-neutral-soft'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className="flex h-10 w-10 items-center justify-center rounded-[13px] text-sm font-extrabold text-white"
+                    style={{ backgroundColor: open ? color : P.grayIcon }}
+                  >
+                    {String(modul.urutan).padStart(2, '0')}
+                  </span>
+                  {modul.is_completed ? (
+                    <Tag color={P.green}><Check size={12} className="mr-1" /> Lulus</Tag>
+                  ) : open ? (
+                    <Tag color={P.orange}>Aktif</Tag>
+                  ) : (
+                    <Lock size={16} className="text-gray-icon" />
+                  )}
+                </div>
+                <h3 className={`mt-5 line-clamp-3 text-lg font-extrabold leading-snug ${open ? 'text-navy' : 'text-disabled'}`}>
+                  {modul.judul}
+                </h3>
+                <div className="mt-auto flex items-center justify-between pt-5">
+                  <span className="text-[11px] font-bold text-subtle">
+                    {open ? (modul.is_completed ? 'Bisa diulang kapan saja' : 'Siap dipelajari') : `Selesaikan Kuis Bab ${modul.urutan - 1}`}
+                  </span>
+                  {open && (
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white transition group-hover:scale-110">
+                      <ArrowRight size={15} />
+                    </span>
+                  )}
+                </div>
+              </article>
+            );
+            return open ? (
+              <Link key={modul.id_modul} href={`/modul/${modul.id_modul}`} className="group block" aria-label={`Buka ${modul.judul}`}>
+                {card}
+              </Link>
+            ) : (
+              <div key={modul.id_modul} aria-disabled="true" title="Modul terkunci">
+                {card}
+              </div>
+            );
+          })}
+        </section>
 
-      </div>
+        {/* ── LAB AI & CATATAN ── */}
+        <section className="mt-8 grid overflow-hidden rounded-[26px] bg-navy text-white md:grid-cols-[1fr_.75fr]">
+          <div className="p-8">
+            <span className="inline-flex rounded-full bg-yellow/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-yellow">Laboratorium evaluator AI</span>
+            <h2 className="mt-4 text-3xl font-extrabold">Punya argumen? Ayo kita bedah.</h2>
+            <p className="mt-2 max-w-lg text-sm font-medium leading-6 text-white/70">
+              Dapatkan skor dan umpan balik per komponen AREL berdasarkan pedoman debat UKM.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <ButtonLink href="/praktik" variant="yellow">
+                Buka lab AI <Sparkles size={16} />
+              </ButtonLink>
+              <Link
+                href="/dashboard/notes"
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 px-6 py-3 text-sm font-extrabold text-white transition hover:bg-white/10"
+              >
+                <NotebookPen size={16} /> Buku catatan
+              </Link>
+            </div>
+          </div>
+          <div className="relative min-h-56">
+            <img src={LAB_PHOTO} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+            <div className="absolute inset-0 bg-gradient-to-r from-navy to-transparent" />
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

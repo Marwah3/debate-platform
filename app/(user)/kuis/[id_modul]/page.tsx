@@ -1,33 +1,41 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, BookOpen, RotateCcw, Sparkles, Trophy } from 'lucide-react';
+import AppNav from '@/components/muna/AppNav';
+import { Alert, Button, ButtonLink, ErrorScreen, LoadingScreen, P, Tag } from '@/components/muna/ui';
 
-export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id_modul: string }> }) {
-  const unwrappedParams = React.use(params);
-  const idModulUrl = unwrappedParams.id_modul;
+type Soal = { id_quiz: number; pertanyaan: string };
+type HasilKuis = {
+  score: number;
+  is_lulus: boolean;
+  xp_diperoleh: number;
+  is_repeat: boolean;
+  results: { kuisId: number; isCorrect: boolean; correctAnswer: string }[];
+};
+type ModulRingkas = { id_modul: number; urutan: number; judul: string };
 
-  // SINKRONISASI NAVIGASI INTERNAL UNTUK LEVEL DAN LOMPAT BAB
-  const currentIdNum = Number(idModulUrl);
-  const TOTAL_MODUL = 4;
+const PASS_SCORE = 70;
 
-  const [questions, setQuestions] = useState<any[]>([]);
+export default function LembarKuisPage({ params }: { params: Promise<{ id_modul: string }> }) {
+  const { id_modul: idModulUrl } = React.use(params);
+
+  const [questions, setQuestions] = useState<Soal[]>([]);
+  const [modulInfo, setModulInfo] = useState<ModulRingkas | null>(null);
+  const [nextModul, setNextModul] = useState<ModulRingkas | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-    
-  const [jawabanTerpilih, setJawabanTerpilih] = useState<{ [key: number]: string }>({});
-  const [skor, setSkor] = useState<number | null>(null);
-  const [sudahSubmit, setSudahSubmit] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [jawaban, setJawaban] = useState<Record<number, string>>({});
+  const [hasil, setHasil] = useState<HasilKuis | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [hasilPerSoal, setHasilPerSoal] = useState<Record<number, { correctAnswer: string }>>({});
 
   useEffect(() => {
     if (!idModulUrl) return;
-
     const fetchKuisData = async () => {
       try {
-        const sessionResponse = await fetch('/api/auth/session', { cache: 'no-store' });
-        const session = await sessionResponse.json();
+        const session = await (await fetch('/api/auth/session', { cache: 'no-store' })).json();
         if (!session.authenticated) {
           window.location.href = '/login';
           return;
@@ -42,233 +50,201 @@ export default function LembarKuisDinamisPage({ params }: { params: Promise<{ id
           return;
         }
         const data = await res.json();
-
-        if (!res.ok) {
-          throw new Error(data.error || 'Gagal memuat bank soal kuis.');
-        }
-
-        if (!data.data || data.data.length === 0) {
-          throw new Error('Bank soal untuk bab ini masih kosong di database.');
-        }
-
+        if (!res.ok) throw new Error(data.error || 'Gagal memuat bank soal kuis.');
+        if (!data.data || data.data.length === 0) throw new Error('Bank soal untuk bab ini masih kosong.');
         setQuestions(data.data);
-      } catch (err: any) {
-        console.error("❌ Gagal memuat kuis:", err);
-        setErrorMsg(err.message || 'Terjadi kesalahan koneksi database.');
+
+        // Info bab ini & bab berikutnya (untuk judul dan tombol lanjut)
+        const modulRes = await fetch('/api/modul', { cache: 'no-store' });
+        const modulData = await modulRes.json();
+        if (modulRes.ok && Array.isArray(modulData.data)) {
+          const sorted: ModulRingkas[] = [...modulData.data].sort((a, b) => a.urutan - b.urutan);
+          const current = sorted.find((m) => m.id_modul === Number(idModulUrl)) ?? null;
+          setModulInfo(current);
+          if (current) setNextModul(sorted.find((m) => m.urutan > current.urutan) ?? null);
+        }
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : 'Terjadi kesalahan koneksi database.');
       } finally {
         setLoading(false);
       }
     };
-
     fetchKuisData();
   }, [idModulUrl]);
 
-  const handlePilihJawaban = (soalId: number, hurufOpsi: string) => {
-    if (sudahSubmit) return;
-    setJawabanTerpilih({ ...jawabanTerpilih, [soalId]: hurufOpsi });
-  };
+  const answeredCount = Object.keys(jawaban).length;
+  const allAnswered = answeredCount === questions.length;
 
-  const hitungNilai = async () => {
-    if (isSubmitting) return;
-    if (Object.keys(jawabanTerpilih).length < questions.length) {
-      alert("Harap jawab semua soal evaluasi bab terlebih dahulu!");
-      return;
-    }
+  const kirimJawaban = async () => {
+    if (isSubmitting || !allAnswered) return;
     try {
       setIsSubmitting(true);
+      setSubmitError('');
       const response = await fetch(`/api/kuis/${idModulUrl}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          jawaban: questions.map((question) => ({
-            kuisId: question.id_quiz,
-            jawabanUser: jawabanTerpilih[question.id_quiz],
-          })),
-        })
+          jawaban: questions.map((q) => ({ kuisId: q.id_quiz, jawabanUser: jawaban[q.id_quiz] })),
+        }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Gagal mengirim jawaban kuis.');
-      setSkor(result.score);
-      setHasilPerSoal(Object.fromEntries(result.results.map((item: { kuisId: number; correctAnswer: string }) => [
-        item.kuisId,
-        { correctAnswer: item.correctAnswer },
-      ])));
-      setSudahSubmit(true);
+      setHasil(result);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
-      console.error("Gagal menyinkronkan status kelulusan kuis:", err);
-      alert(err instanceof Error ? err.message : 'Gagal mengirim jawaban kuis.');
+      setSubmitError(err instanceof Error ? err.message : 'Gagal mengirim jawaban kuis.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] flex items-center justify-center">
-        <p className="text-[#334F70] font-bold animate-pulse text-lg">Menyiapkan lembar soal evaluasi bab...</p>
-      </div>
-    );
-  }
+  const ulangi = () => {
+    setJawaban({});
+    setHasil(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  if (errorMsg || questions.length === 0) {
-    return (
-      <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] flex flex-col items-center justify-center gap-4">
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-medium">
-          ⚠️ {errorMsg || 'Belum ada bank soal kuis asli yang terdaftar untuk bab ini.'}
-        </div>
-        <Link href="/dashboard" className="text-[#334F70] font-bold hover:underline text-sm">
-          ← Kembali ke Dasbor
-        </Link>
-      </div>
-    );
-  }
+  if (loading) return <LoadingScreen text="Menyiapkan lembar soal..." />;
+  if (errorMsg || questions.length === 0) return <ErrorScreen message={errorMsg || 'Belum ada soal kuis untuk bab ini.'} />;
+
+  const babLabel = `Bab ${String(modulInfo?.urutan ?? idModulUrl).padStart(2, '0')}`;
+  const correctMap = new Map(hasil?.results.map((r) => [r.kuisId, r]) ?? []);
+  const benar = hasil?.results.filter((r) => r.isCorrect).length ?? 0;
 
   return (
-    <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] p-6 md:p-12 flex flex-col items-center">
-      <div className="max-w-2xl w-full space-y-8">
-        
-        <div id="kuis-top" />
+    <div className="min-h-screen bg-cream text-ink">
+      <AppNav />
+      <main className="mx-auto max-w-3xl px-5 py-10 md:px-8">
+        <Link href={`/modul/${idModulUrl}`} className="flex w-fit items-center gap-2 text-sm font-extrabold text-muted hover:text-primary">
+          <ArrowLeft size={15} /> Kembali ke materi {babLabel}
+        </Link>
 
-        {/* Header Bar */}
-        <div className="border-b border-[#C8D8E8] pb-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-black text-[#334F70] tracking-tight">📝 Evaluasi Kuis Akhir Bab {idModulUrl}</h1>
-            <p className="text-xs text-slate-400 mt-1 font-medium">Selesaikan seluruh pertanyaan objektif di bawah ini untuk menguji pemahaman teorimu.</p>
-          </div>
-          <Link href="/dashboard" className="text-sm font-bold text-slate-400 hover:text-[#334F70] transition">
-            Keluar
-          </Link>
-        </div>
-
-        {/* Daftar Pertanyaan */}
-        <div className="space-y-6">
-          {questions.map((soal: any, index: number) => {
-            const komponenSoal = soal.pertanyaan.split('|');
-            const teksPertanyaanUtama = komponenSoal[0];
-            const daftarOpsi = komponenSoal.slice(1);
-
-            return (
-              <div key={soal.id_quiz} className="bg-white p-6 rounded-2xl border border-[#C8D8E8] shadow-md">
-                <h3 className="font-extrabold text-[#334F70] mb-4 text-base leading-relaxed">
-                  {index + 1}. {teksPertanyaanUtama}
-                </h3>
-                
-                <div className="grid grid-cols-1 gap-3">
-                  {daftarOpsi.map((opsiTeks: string) => {
-                    const hurufOpsi = opsiTeks.trim().charAt(0); 
-                    const isSelected = jawabanTerpilih[soal.id_quiz] === hurufOpsi;
-                    const isCorrect = hasilPerSoal[soal.id_quiz]?.correctAnswer === hurufOpsi;
-                    
-                    let bgClass = "bg-[#C8D8E8]/30 border-[#C8D8E8] hover:border-[#7EA0CF] text-[#334F70] font-medium";
-                    
-                    if (isSelected) bgClass = "bg-[#7EA0CF]/20 border-[#334F70] text-[#334F70] font-bold";
-                    
-                    if (sudahSubmit) {
-                      if (isCorrect) bgClass = "bg-green-100 border-green-500 text-green-800 font-extrabold";
-                      else if (isSelected && !isCorrect) bgClass = "bg-red-100 border-red-400 text-red-800 font-medium";
-                    }
-
-                    return (
-                      <button
-                        key={opsiTeks}
-                        disabled={sudahSubmit}
-                        onClick={() => handlePilihJawaban(soal.id_quiz, hurufOpsi)}
-                        className={`w-full text-left p-3.5 rounded-xl border text-sm transition duration-150 ${bgClass}`}
-                      >
-                        {opsiTeks}
-                      </button>
-                    );
-                  })}
+        {/* ── HASIL ── */}
+        {hasil && (
+          <section className={`mt-7 rounded-[30px] px-6 py-10 text-center ${hasil.is_lulus ? 'bg-ice' : 'bg-error-bg'}`}>
+            <div className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full ${hasil.is_lulus ? 'bg-yellow shadow-button-yellow' : 'bg-white shadow-error'}`}>
+              {hasil.is_lulus ? <Trophy size={42} className="text-navy" /> : <BookOpen size={40} className="text-error-text" />}
+            </div>
+            <div className="mt-6">
+              <Tag color={hasil.is_lulus ? P.green : P.orange}>{hasil.is_lulus ? `${babLabel} lulus` : 'Belum lulus'}</Tag>
+            </div>
+            <h1 className="mt-4 text-4xl font-extrabold tracking-[-0.05em] text-navy md:text-5xl">
+              {hasil.is_lulus ? 'Kerja bagus!' : 'Sedikit lagi!'}
+            </h1>
+            <p className="mx-auto mt-3 max-w-md font-medium leading-7 text-muted">
+              {hasil.is_lulus
+                ? nextModul
+                  ? `${nextModul.judul.replace(/^BAB\s*\d+\s*:\s*/i, '')} sekarang terbuka untukmu.`
+                  : 'Kamu sudah menuntaskan seluruh silabus debat.'
+                : `Skor minimal kelulusan adalah ${PASS_SCORE}. Baca ulang materinya, lalu coba lagi.`}
+            </p>
+            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+              {[
+                [`${benar} / ${questions.length}`, 'Jawaban benar', P.green],
+                [`${hasil.score}`, 'Skor kuis', P.orange],
+                [`+${hasil.xp_diperoleh} XP`, hasil.is_repeat ? 'XP hanya untuk lulus pertama' : 'Poin didapat', P.orange],
+              ].map(([value, label, color]) => (
+                <div key={label} className="rounded-[20px] bg-white p-5">
+                  <strong className="text-2xl" style={{ color }}>{value}</strong>
+                  <p className="mt-1 text-xs font-extrabold text-muted">{label}</p>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              ))}
+            </div>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              {hasil.is_lulus ? (
+                <>
+                  {nextModul ? (
+                    <ButtonLink href={`/modul/${nextModul.id_modul}`}>
+                      Lanjut ke bab berikutnya <ArrowRight size={16} />
+                    </ButtonLink>
+                  ) : (
+                    <ButtonLink href="/praktik">
+                      Latihan di lab AI <Sparkles size={16} />
+                    </ButtonLink>
+                  )}
+                  <ButtonLink href="/dashboard" variant="secondary">Kembali ke dasbor</ButtonLink>
+                </>
+              ) : (
+                <>
+                  <ButtonLink href={`/modul/${idModulUrl}`}>
+                    <BookOpen size={16} /> Baca ulang materi
+                  </ButtonLink>
+                  <Button variant="secondary" onClick={ulangi}>
+                    <RotateCcw size={16} /> Ulangi kuis
+                  </Button>
+                </>
+              )}
+            </div>
+            <p className="mt-6 text-xs font-bold text-muted">Lihat pembahasan jawabanmu di bawah.</p>
+          </section>
+        )}
 
-        {/* Panel Hasil Skor - Menggunakan Butter Yellow Highlight */}
-        {sudahSubmit && skor !== null && (
-          <div className="bg-[#F2EBC3]/70 p-6 rounded-2xl border border-amber-300 text-center space-y-2 shadow-xs">
-            <h2 className="text-lg font-extrabold text-[#334F70]">Hasil Evaluasi Bab</h2>
-            <div className="text-4xl font-black text-[#334F70]">{skor} / 100</div>
-            <p className="text-xs font-bold text-[#334F70]/90 max-w-md mx-auto leading-relaxed">
-              {skor >= 70 
-                ? "Selamat! Pemahamanmu tuntas. Gerbang bab pembelajaran selanjutnya di dasbor kini telah terbuka otomatis." 
-                : "Nilai kelulusan belum mencukupi (Minimal 70). Yuk klik tombol di bawah untuk membaca ulang materinya."}
+        {/* ── SOAL ── */}
+        {!hasil && (
+          <div className="mt-7">
+            <Tag color={P.pink}>Kuis {babLabel}</Tag>
+            <h1 className="mt-4 text-4xl font-extrabold tracking-[-0.04em] text-navy">Cek pemahamanmu.</h1>
+            <p className="mt-2 font-medium text-muted">
+              {modulInfo?.judul ? `${modulInfo.judul}. ` : ''}Pilih jawaban yang paling tepat. Lulus dengan skor minimal {PASS_SCORE}.
             </p>
           </div>
         )}
 
-        {/* Panel Tombol Aksi Adaptif */}
-        <div className="w-full pt-2">
-          {!sudahSubmit ? (
-            <button
-              onClick={hitungNilai}
-              disabled={isSubmitting}
-              className="w-full py-4 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white font-black rounded-xl shadow-md shadow-[#334F70]/10 text-sm transition duration-200"
-            >
-              {isSubmitting ? 'Memeriksa Jawaban...' : 'Kirim Lembar Jawaban Kuis Akhir Bab ✓'}
-            </button>
-          ) : (
-            <>
-              {skor !== null && skor >= 70 ? (
-                // PERBAIKAN UTAMA: Menyusun 3 tombol sejajar, presisi, dan seimbang demi mengaktifkan kembali tombol lanjut bab
-                <div className="flex flex-col sm:flex-row gap-3 w-full">
-                  <Link
-                    href="/dashboard"
-                    className="flex-1 py-3.5 bg-white hover:bg-slate-50 border-2 border-[#C8D8E8] text-[#334F70] font-black rounded-xl text-center text-sm transition shadow-xs flex items-center justify-center gap-1.5"
-                  >
-                    💡 Dasbor
-                  </Link>
-                  
-                  <Link
-                    href="/praktik"
-                    className="flex-1 py-3.5 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-90 text-white font-black rounded-xl text-center text-sm shadow-md shadow-[#334F70]/10 transition flex items-center justify-center gap-1.5"
-                  >
-                    🎙️ Ruang AI (Praktik)
-                  </Link>
-
-                  {currentIdNum < TOTAL_MODUL ? (
-                    <Link
-                      href={`/modul/${currentIdNum + 1}`}
-                      className="flex-1 py-3.5 bg-white hover:bg-slate-50 border-2 border-[#334F70] text-[#334F70] font-black rounded-xl text-center text-sm transition shadow-xs flex items-center justify-center gap-1.5 animate-fadeIn"
-                    >
-                      Bab Selanjutnya ➔
-                    </Link>
-                  ) : (
-                    <div className="flex-1 py-3.5 bg-[#C8D8E8]/40 border-2 border-dashed border-[#C8D8E8] text-[#334F70]/50 font-black rounded-xl text-center text-sm flex items-center justify-center gap-1.5 cursor-not-allowed">
-                      🎓 Silabus Selesai
-                    </div>
-                  )}
+        <div className="mt-8 space-y-5">
+          {questions.map((soal, qi) => {
+            const [teks, ...opsi] = soal.pertanyaan.split('|');
+            const koreksi = correctMap.get(soal.id_quiz);
+            return (
+              <section key={soal.id_quiz} className="rounded-[22px] border border-card-border bg-white p-6">
+                <div className="flex gap-3">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-extrabold text-white">{qi + 1}</span>
+                  <h2 className="pt-1 text-lg font-extrabold leading-6 text-navy">{teks}</h2>
                 </div>
-              ) : (
-                // Kondisi jika nilai di bawah 70 (Gagal)
-                <div className="flex flex-col sm:flex-row gap-4 w-full">
-                  <Link
-                    href={`/modul/${idModulUrl}`}
-                    className="flex-1 py-3.5 bg-white hover:bg-slate-50 border-2 border-[#C8D8E8] text-[#334F70] font-black rounded-xl text-center text-sm transition shadow-xs flex items-center justify-center gap-1.5"
-                  >
-                    📖 Baca Ulang Materi
-                  </Link>
-                  
-                  <button
-                    onClick={() => {
-                      setJawabanTerpilih({});
-                      setSkor(null);
-                      setSudahSubmit(false);
-                      setHasilPerSoal({});
-                      document.getElementById('kuis-top')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="flex-1 py-3.5 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white font-black rounded-xl text-center text-sm shadow-md transition flex items-center justify-center gap-1.5"
-                  >
-                    🔄 Ulangi Evaluasi Kuis
-                  </button>
+                <div className="mt-5 grid gap-2">
+                  {opsi.map((opsiTeks) => {
+                    const huruf = opsiTeks.trim().charAt(0);
+                    const selected = jawaban[soal.id_quiz] === huruf;
+                    let cls = selected
+                      ? 'border-primary bg-orange/10 text-navy ring-2 ring-primary/15'
+                      : 'border-card-border text-muted-dark hover:border-cobalt';
+                    if (koreksi) {
+                      if (koreksi.correctAnswer === huruf) cls = 'border-green bg-success-bg text-success-strong';
+                      else if (selected) cls = 'border-pink bg-error-bg text-error-text';
+                      else cls = 'border-card-border text-gray-light';
+                    }
+                    return (
+                      <button
+                        key={opsiTeks}
+                        type="button"
+                        disabled={!!hasil}
+                        aria-pressed={selected}
+                        onClick={() => setJawaban({ ...jawaban, [soal.id_quiz]: huruf })}
+                        className={`rounded-[14px] border px-4 py-3 text-left text-sm font-bold transition disabled:cursor-default ${cls}`}
+                      >
+                        {opsiTeks.trim()}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
-            </>
-          )}
+              </section>
+            );
+          })}
         </div>
 
-      </div>
+        {!hasil && (
+          <>
+            {submitError && <div className="mt-6"><Alert>{submitError}</Alert></div>}
+            <Button className="mt-7 w-full" onClick={kirimJawaban} disabled={!allAnswered || isSubmitting}>
+              {isSubmitting ? 'Memeriksa jawaban...' : 'Kirim jawaban'} {!isSubmitting && <ArrowRight size={16} />}
+            </Button>
+            {!allAnswered && (
+              <p className="mt-3 text-center text-xs font-bold text-gray-light">
+                Terjawab {answeredCount} dari {questions.length} soal. Jawab semua soal untuk mengirim.
+              </p>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }

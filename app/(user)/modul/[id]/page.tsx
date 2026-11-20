@@ -1,32 +1,50 @@
 // app/(user)/modul/[id]/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ArrowLeft, ArrowRight, BookOpen, Check, ClipboardCheck } from 'lucide-react';
+import AppNav from '@/components/muna/AppNav';
+import { ACCENTS, Button, ButtonLink, ErrorScreen, LoadingScreen, Tag } from '@/components/muna/ui';
+
+type Modul = {
+  id_modul: number;
+  judul: string;
+  urutan: number | null;
+  konten_materi: string;
+  is_completed?: boolean;
+};
+
+// Pisahkan konten materi menjadi pengantar + sub-bab
+function splitSubBab(materi: string) {
+  return materi.includes('---SUBBAB---')
+    ? materi.split('---SUBBAB---').map((p) => p.trim()).filter(Boolean)
+    : materi.split(/\n(?=[1-4]\.\s)/).map((p) => p.trim()).filter(Boolean);
+}
+
+// Baris pertama sub-bab dipakai sebagai judul bila pendek
+function splitTitle(text: string) {
+  const [first, ...rest] = text.split('\n');
+  if (rest.length > 0 && first.trim().length <= 90) return { title: first.trim(), body: rest.join('\n').trim() };
+  return { title: '', body: text };
+}
 
 export default function DetailModulPage({ params }: { params: Promise<{ id: string }> }) {
-  const unwrappedParams = React.use(params);
-  const targetId = unwrappedParams.id;
-  const currentIdNum = Number(targetId);
+  const { id: targetId } = React.use(params);
 
-  const [modul, setModul] = useState<any>(null);
+  const [modul, setModul] = useState<Modul | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
-  
-  const [currentSubBab, setCurrentSubBab] = useState(0); 
-  const [subBabList, setSubBabList] = useState<string[]>([]);
-
-  const TOTAL_MODUL = 4; 
+  const [step, setStep] = useState(0);
+  const [parts, setParts] = useState<string[]>([]);
 
   useEffect(() => {
     if (!targetId) return;
-
     const fetchDetailModul = async () => {
       try {
         setLoading(true);
         setErrorMsg('');
-        const sessionResponse = await fetch('/api/auth/session', { cache: 'no-store' });
-        const session = await sessionResponse.json();
+        const session = await (await fetch('/api/auth/session', { cache: 'no-store' })).json();
         if (!session.authenticated) {
           window.location.href = '/login';
           return;
@@ -39,143 +57,133 @@ export default function DetailModulPage({ params }: { params: Promise<{ id: stri
           return;
         }
         const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal memuat materi modul.');
 
-        if (!res.ok) {
-          throw new Error(data.error || 'Gagal memuat materi modul.');
-        }
-
-        const materiMentah = data.data.konten_materi;
-        
-        const parts = materiMentah.includes('---SUBBAB---')
-          ? materiMentah.split('---SUBBAB---').map((p: string) => p.trim()).filter(Boolean)
-          : materiMentah.split(/\n(?=[1-4]\.\s)/).map((p: string) => p.trim()).filter(Boolean);
-        
         setModul(data.data);
-        setSubBabList(parts);
-        setCurrentSubBab(0); 
-      } catch (err: any) {
-        setErrorMsg(err.message);
+        setParts(splitSubBab(data.data.konten_materi || ''));
+        setStep(0);
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : 'Gagal memuat materi modul.');
       } finally {
         setLoading(false);
       }
     };
-
     fetchDetailModul();
   }, [targetId]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] flex items-center justify-center">
-        <p className="text-[#334F70] font-bold animate-pulse text-lg">Menyiapkan materi pembelajaran...</p>
-      </div>
-    );
-  }
+  if (loading) return <LoadingScreen text="Menyiapkan materi pembelajaran..." />;
+  if (errorMsg || !modul || parts.length === 0) return <ErrorScreen message={errorMsg || 'Materi tidak ditemukan.'} />;
 
-  if (errorMsg || !modul || subBabList.length === 0) {
-    return (
-      <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] flex flex-col items-center justify-center gap-4">
-        <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-          ⚠️ {errorMsg || 'Materi tidak ditemukan.'}
-        </div>
-        <Link href="/dashboard" className="text-[#334F70] font-bold hover:underline">
-          ← Kembali ke Dasbor
-        </Link>
-      </div>
-    );
-  }
+  const urutan = modul.urutan ?? modul.id_modul;
+  const babLabel = `Bab ${String(urutan).padStart(2, '0')}`;
+  const subCount = parts.length - 1;
+  const isLast = step === parts.length - 1;
+  const goTo = (next: number) => {
+    setStep(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  return (
-    <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] p-6 md:p-12 flex flex-col items-center">
-      <div className="max-w-3xl w-full space-y-8">
-        
-        {/* Navigasi Bar Atas */}
-        <div className="flex justify-between items-center border-b border-[#C8D8E8] pb-4">
-          <Link href="/dashboard" className="text-sm font-bold text-slate-400 hover:text-[#334F70] transition">
-            ← Keluar ke Dasbor
+  const quizCta = (
+    <section className="mt-6 flex flex-col items-start justify-between gap-4 rounded-[22px] bg-quiz-cream p-6 sm:flex-row sm:items-center">
+      <div>
+        <h3 className="text-xl font-extrabold text-navy">Selesai membaca bab ini! 🎉</h3>
+        <p className="mt-1 text-sm font-bold text-muted">
+          {modul.is_completed
+            ? 'Kamu sudah lulus kuis bab ini. Ulangi kapan saja untuk menguji pemahaman.'
+            : 'Kerjakan kuis dengan skor minimal 70 untuk membuka bab berikutnya dan mendapat 50 XP.'}
+        </p>
+      </div>
+      <ButtonLink href={`/kuis/${modul.id_modul}`} className="w-full shrink-0 sm:w-auto">
+        <ClipboardCheck size={16} /> Kerjakan kuis
+      </ButtonLink>
+    </section>
+  );
+
+  // ── Halaman pengantar bab ──
+  if (step === 0) {
+    const intro = parts[0];
+    return (
+      <div className="min-h-screen bg-sand text-ink">
+        <AppNav />
+        <main className="mx-auto max-w-4xl px-5 py-10 md:px-8">
+          <Link href="/dashboard" className="flex w-fit items-center gap-2 text-sm font-extrabold text-muted hover:text-primary">
+            <ArrowLeft size={15} /> Kembali ke silabus
           </Link>
-          <div className="flex items-center gap-3">
-            <span className="px-3 py-1 bg-[#C8D8E8] text-[#334F70] text-xs font-bold rounded-md">
-              {currentSubBab === 0 ? 'Pengantar Bab' : `Sub-bab ${currentSubBab} / ${subBabList.length - 1}`}
-            </span>
-            <span className="px-3 py-1 bg-[#334F70]/10 text-[#334F70] text-xs font-extrabold rounded-full border border-[#334F70]/20">
-              Bab {modul?.id_modul} / {TOTAL_MODUL}
-            </span>
-          </div>
-        </div>
-
-        {/* Judul Bab Materi */}
-        <div className="space-y-2">
-          <h1 className="text-3xl font-black text-[#334F70] tracking-tight">
-            {modul?.judul}
-          </h1>
-          <p className="text-sm text-slate-400 font-medium">
-            Cakupan Silabus: <span className="text-[#334F70] font-bold">Kurikulum Global (Multiformat AP, BP, WSD)</span>
-          </p>
-        </div>
-
-        {/* Kotak Isi Konten Utama - White Base with Deep Navy Text */}
-        <div className="bg-white p-8 rounded-2xl border border-[#C8D8E8] shadow-md min-h-75 flex flex-col justify-between">
-          <p className="text-[#334F70] leading-relaxed whitespace-pre-line text-base font-medium transition-all duration-300">
-            {subBabList[currentSubBab]}
-          </p>
-        </div>
-
-        {/* INTERNAL NAVIGASI: PENGATUR PERPINDAHAN SUB-BAB */}
-        <div className="flex justify-between items-center gap-4 bg-[#C8D8E8]/40 p-4 rounded-xl border border-[#C8D8E8]">
-          {currentSubBab > 0 ? (
-            <button
-              onClick={() => setCurrentSubBab(currentSubBab - 1)}
-              className="px-5 py-2 bg-white hover:bg-slate-50 border border-[#C8D8E8] rounded-xl text-sm text-[#334F70] font-bold transition"
-            >
-              ← Kembali
-            </button>
-          ) : (
-            <div />
-          )}
-
-          {currentSubBab < subBabList.length - 1 ? (
-            <button
-              onClick={() => setCurrentSubBab(currentSubBab + 1)}
-              className="px-6 py-2.5 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white font-black rounded-xl text-sm shadow-sm transition ml-auto"
-            >
-              {currentSubBab === 0 ? 'Mulai Pelajari Sub-bab →' : 'Lanjut Sub-bab Berikutnya →'}
-            </button>
-          ) : (
-            <div />
-          )}
-        </div>
-
-        {/* PANEL EVALUASI AKHIR BAB - Butter Yellow Highlight Theme */}
-        {currentSubBab === subBabList.length - 1 && (
-          <div className="bg-[#F2EBC3]/60 p-6 rounded-xl border border-amber-300/60 flex flex-col sm:flex-row items-center justify-between gap-4 mt-4 animate-fadeIn">
-            <div>
-              <h4 className="font-black text-[#334F70] text-base">🎉 Selesai Membaca Seluruh Sub-bab!</h4>
-              <p className="text-xs text-[#334F70]/80 font-medium mt-0.5">Silakan uji pemahaman komprehensif kamu khusus untuk materi pada bab ini.</p>
+          <section className="relative mt-7 overflow-hidden rounded-[30px] bg-primary p-8 text-white md:p-12">
+            <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-yellow" />
+            <div className="absolute bottom-6 right-16 h-24 w-24 rounded-full border-[18px] border-pink opacity-80 max-sm:hidden" />
+            <div className="relative max-w-2xl">
+              <span className="inline-flex rounded-full bg-white/25 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.09em]">
+                {babLabel}{modul.is_completed ? ' · Lulus' : ''}
+              </span>
+              <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] tracking-[-0.04em] md:text-5xl">{modul.judul}</h1>
             </div>
-            <Link 
-              href={`/kuis/${currentIdNum}`} 
-              className="w-full sm:w-auto px-6 py-3 bg-linear-to-r from-[#7EA0CF] to-[#334F70] text-white font-black rounded-xl text-center shadow-md transition duration-200"
-            >
-              Ikut Kuis Evaluasi Bab {currentIdNum} 📝
-            </Link>
-          </div>
-        )}
+          </section>
 
-        {/* Navigasi Perpindahan Antar Bab */}
-        <div className="flex justify-between text-xs font-bold text-slate-400 pt-4 border-t border-[#C8D8E8]">
-          {currentIdNum > 1 ? (
-            <Link href={`/modul/${currentIdNum - 1}`} className="hover:text-[#334F70] transition">
-              ← Kembali ke Bab {currentIdNum - 1}
-            </Link>
-          ) : <div />}
-          {currentIdNum < TOTAL_MODUL ? (
-            <Link href={`/kuis/${currentIdNum}`} className="hover:text-[#334F70] transition ml-auto">
-              Lompat ke Bab {currentIdNum + 1} →
-            </Link>
-          ) : <div />}
-        </div>
-
+          <section className={`mt-6 grid gap-5 ${subCount > 0 ? 'md:grid-cols-[1fr_280px]' : ''}`}>
+            <article className="rounded-[22px] border border-card-border bg-white p-7">
+              <h2 className="text-2xl font-extrabold text-navy">Pengantar bab</h2>
+              <p className="mt-4 whitespace-pre-line text-[16px] font-medium leading-8 text-muted-dark">{intro}</p>
+            </article>
+            {subCount > 0 && (
+              <aside className="h-fit rounded-[22px] bg-quiz-cream p-6">
+                <BookOpen className="text-navy" />
+                <h3 className="mt-4 text-xl font-extrabold text-navy">{subCount} sub-bab</h3>
+                <div className="mt-4 space-y-2">
+                  {parts.slice(1).map((part, i) => (
+                    <p key={i} className="flex gap-2 text-xs font-bold leading-5 text-muted-dark">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] text-orange">{i + 1}</span>
+                      <span className="line-clamp-2">{splitTitle(part).title || `Sub-bab ${i + 1}`}</span>
+                    </p>
+                  ))}
+                </div>
+                <Button className="mt-6 w-full" onClick={() => goTo(1)}>
+                  Mulai belajar <ArrowRight size={16} />
+                </Button>
+              </aside>
+            )}
+          </section>
+          {subCount === 0 && quizCta}
+        </main>
       </div>
+    );
+  }
+
+  // ── Halaman sub-bab ──
+  const { title, body } = splitTitle(parts[step]);
+  return (
+    <div className="min-h-screen bg-sand text-ink">
+      <AppNav />
+      <div className="h-1.5 bg-line">
+        <div className="h-full bg-primary transition-all" style={{ width: `${(step / subCount) * 100}%` }} />
+      </div>
+      <main className="mx-auto max-w-3xl px-5 py-10 md:px-8">
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" onClick={() => goTo(0)} className="flex items-center gap-2 text-sm font-extrabold text-muted hover:text-primary">
+            <ArrowLeft size={15} /> {babLabel}
+          </button>
+          <span className="text-xs font-extrabold text-muted">Sub-bab {step} / {subCount}</span>
+        </div>
+        <article className="mt-8 rounded-[28px] border border-card-border bg-white p-7 md:p-12">
+          <Tag color={ACCENTS[(step - 1) % ACCENTS.length]}>{modul.judul.replace(/^BAB\s*\d+\s*:\s*/i, '')}</Tag>
+          {title && <h1 className="mt-4 text-3xl font-extrabold tracking-[-0.04em] text-navy md:text-4xl">{title}</h1>}
+          <p className="mt-6 whitespace-pre-line text-[17px] font-medium leading-8 text-muted-dark">{body}</p>
+        </article>
+        <div className="mt-6 flex justify-between gap-3">
+          <Button variant="secondary" onClick={() => goTo(step - 1)}>
+            <ArrowLeft size={16} /> Sebelumnya
+          </Button>
+          {!isLast && (
+            <Button onClick={() => goTo(step + 1)}>
+              Lanjut <ArrowRight size={16} />
+            </Button>
+          )}
+          {isLast && modul.is_completed && (
+            <span className="flex items-center gap-2 text-sm font-extrabold text-green"><Check size={16} /> Bab sudah lulus</span>
+          )}
+        </div>
+        {isLast && quizCta}
+      </main>
     </div>
   );
 }

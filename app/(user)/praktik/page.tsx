@@ -1,88 +1,94 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { AlertTriangle, ArrowLeft, Lightbulb, Mic, Send, Shuffle, Sparkles, Square } from 'lucide-react';
+import AppNav from '@/components/muna/AppNav';
+import { Alert, Button, P, Tag } from '@/components/muna/ui';
 
+type Bahasa = 'id' | 'en' | 'ar';
+type Mosi = { teks: string; jenis: string; bahasa: string };
+type Fallacy = { jenis: string; kutipan: string; penjelasan: string };
+type EvalData = {
+  skor_AREL?: number;
+  is_layak?: boolean;
+  assertion_score?: number;
+  reasoning_score?: number;
+  evidence_score?: number;
+  linkback_score?: number;
+  feedback_ai?: unknown;
+  kesimpulan?: string;
+  fallacy_terdeteksi?: Fallacy[];
+  analisis_struktur?: string;
+  analisis_substansi?: string;
+  klaim_perlu_verifikasi?: string[];
+};
+
+// Warna per komponen AREL
+const AREL = [
+  { key: 'assertion_score', label: 'Assertion', short: 'A', min: 10, color: P.orange },
+  { key: 'reasoning_score', label: 'Reasoning', short: 'R', min: 15, color: P.pink },
+  { key: 'evidence_score', label: 'Evidence', short: 'E', min: 15, color: P.green },
+  { key: 'linkback_score', label: 'Link-back', short: 'L', min: 10, color: P.cobalt },
+] as const;
+
+const LANGS: [Bahasa, string][] = [
+  ['id', 'Indonesia'],
+  ['en', 'English'],
+  ['ar', 'العربية'],
+];
+
+// Ubah teks umpan balik (format markdown sederhana dari LLM) menjadi kartu per komponen
 function FormattedFeedback({ text }: { text: unknown }) {
   const feedbackText = typeof text === 'string' ? text : JSON.stringify(text, null, 2) || '';
   if (!feedbackText) return null;
-
   const blocks = feedbackText.split(/\n\s*\n/).filter((b) => b.trim() !== '');
 
-  const getStyleForTitle = (title: string) => {
+  const styleFor = (title: string) => {
     const lower = title.toLowerCase();
-    if (lower.includes('assertion') || lower.includes('1.')) {
-      return { borderColor: 'border-l-blue-500', badgeBg: 'bg-blue-100 text-blue-800', icon: '🔹', titleDefault: '1. Assertion (A)' };
-    }
-    if (lower.includes('reasoning') || lower.includes('2.')) {
-      return { borderColor: 'border-l-amber-500', badgeBg: 'bg-amber-100 text-amber-800', icon: '🔸', titleDefault: '2. Reasoning (R)' };
-    }
-    if (lower.includes('evidence') || lower.includes('3.')) {
-      return { borderColor: 'border-l-emerald-500', badgeBg: 'bg-emerald-100 text-emerald-800', icon: '📊', titleDefault: '3. Evidence (E)' };
-    }
-    if (lower.includes('link-back') || lower.includes('4.')) {
-      return { borderColor: 'border-l-purple-500', badgeBg: 'bg-purple-100 text-purple-800', icon: '🔗', titleDefault: '4. Link-back (L)' };
-    }
-    return { borderColor: 'border-l-slate-400', badgeBg: 'bg-slate-200 text-slate-800', icon: '📌', titleDefault: 'Catatan Evaluasi' };
+    if (lower.includes('assertion') || lower.includes('1.')) return { color: P.orange, fallback: '1. Assertion (A)' };
+    if (lower.includes('reasoning') || lower.includes('2.')) return { color: P.pink, fallback: '2. Reasoning (R)' };
+    if (lower.includes('evidence') || lower.includes('3.')) return { color: P.green, fallback: '3. Evidence (E)' };
+    if (lower.includes('link-back') || lower.includes('4.')) return { color: P.cobalt, fallback: '4. Link-back (L)' };
+    return { color: P.muted, fallback: 'Catatan evaluasi' };
   };
 
   return (
-    <div className="space-y-4 pt-2">
+    <div className="grid gap-3 md:grid-cols-2">
       {blocks.map((block, idx) => {
         const lines = block.split('\n').filter((l) => l.trim() !== '');
         const headerLine = lines[0] || '';
-        const bodyLines = lines.slice(1);
 
         if (headerLine.toLowerCase().includes('saran umum')) {
           return (
-            <div key={idx} className="p-5 bg-[#C8D8E8] border border-[#7EA0CF]/30 rounded-2xl space-y-2 mt-4 shadow-xs">
-              <p className="font-extrabold text-[#334F70] text-sm flex items-center gap-2 border-b border-[#7EA0CF]/30 pb-2">
-                <span>💡</span> Saran Umum Evaluator
-              </p>
-              <p className="text-xs text-[#334F70] font-semibold leading-relaxed pt-1">
-                {block.replace(/saran umum:\s*/i, '').replace(/\*\*/g, '')}
-              </p>
+            <div key={idx} className="rounded-[18px] bg-quiz-cream p-5 md:col-span-2">
+              <p className="flex items-center gap-2 text-sm font-extrabold text-navy"><Lightbulb size={16} /> Saran umum evaluator</p>
+              <p className="mt-2 text-sm font-medium leading-6 text-muted-dark">{block.replace(/saran umum:\s*/i, '').replace(/\*\*/g, '')}</p>
             </div>
           );
         }
 
-        const style = getStyleForTitle(headerLine);
+        const style = styleFor(headerLine);
         let mainContent = headerLine.replace(/^(\d+\.\s*\*\*.*?\*\*|\*\*.*?\*\*)/, '').replace(/\*\*/g, '').trim();
-        let recommendationText = '';
-
-        bodyLines.forEach((line) => {
+        let recommendation = '';
+        lines.slice(1).forEach((line) => {
           if (line.toLowerCase().includes('rekomendasi:')) {
-            recommendationText += line.replace(/^\*\s*/, '').replace(/Rekomendasi:\s*/i, '').replace(/\*\*/g, '') + ' ';
+            recommendation += line.replace(/^\*\s*/, '').replace(/Rekomendasi:\s*/i, '').replace(/\*\*/g, '') + ' ';
           } else {
             mainContent += ' ' + line.replace(/\*\*/g, '').trim();
           }
         });
-
         const titleMatch = headerLine.match(/^(\d+\.\s*\*\*.*?\*\*|\*\*.*?\*\*)/);
-        const titleText = titleMatch ? titleMatch[0].replace(/\*\*/g, '') : style.titleDefault;
+        const title = titleMatch ? titleMatch[0].replace(/\*\*/g, '') : style.fallback;
 
         return (
-          <div key={idx} className={`bg-white p-5 rounded-2xl border border-[#C8D8E8] border-l-4 ${style.borderColor} shadow-xs space-y-3`}>
-            <div className="flex items-center gap-2">
-              <span className={`px-3 py-1 text-xs font-black rounded-lg ${style.badgeBg}`}>
-                {style.icon} {titleText}
-              </span>
-            </div>
-
-            {mainContent.trim() && (
-              <p className="text-sm font-medium text-[#334F70] leading-relaxed">
-                {mainContent.trim()}
-              </p>
-            )}
-
-            {recommendationText.trim() && (
-              <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-xl space-y-1 mt-2">
-                <p className="font-bold text-blue-700 text-xs flex items-center gap-1.5">
-                  <span>✨</span> Rekomendasi Perbaikan:
-                </p>
-                <p className="text-xs font-medium text-[#334F70] leading-relaxed">
-                  {recommendationText.trim()}
-                </p>
+          <div key={idx} className="rounded-[18px] border border-card-border bg-white p-5" style={{ borderTop: `5px solid ${style.color}` }}>
+            <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: style.color }}>{title}</span>
+            {mainContent.trim() && <p className="mt-2 text-sm font-medium leading-6 text-muted-dark">{mainContent.trim().replace(/^[:\-–]\s*/, '')}</p>}
+            {recommendation.trim() && (
+              <div className="mt-3 rounded-[14px] bg-sand p-3">
+                <p className="text-xs font-extrabold text-orange">Rekomendasi perbaikan</p>
+                <p className="mt-1 text-xs font-medium leading-5 text-muted-dark">{recommendation.trim()}</p>
               </div>
             )}
           </div>
@@ -96,70 +102,68 @@ export default function RuangPraktikPage() {
   const [teksArgumen, setTeksArgumen] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingMosi, setLoadingMosi] = useState(true);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [hasilEvaluasi, setHasilEvaluasi] = useState<any>(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [warningMsg, setWarningMsg] = useState('');
-  
-  const [allMotions, setAllMotions] = useState<any[]>([]);
-  const [mosiAktif, setMosiAktif] = useState<any>(null);
-  const [bahasaPilihan, setBahasaPilihan] = useState<'id' | 'en' | 'ar'>('id');
+  const [allMotions, setAllMotions] = useState<Mosi[]>([]);
+  const [mosiAktif, setMosiAktif] = useState<Mosi | null>(null);
+  const [bahasaPilihan, setBahasaPilihan] = useState<Bahasa>('id');
   const [sisiDipilih, setSisiDipilih] = useState<'pro' | 'kontra'>('pro');
   const [isListening, setIsListening] = useState(false);
 
-  // Function untuk Mengacak Mosi Sesuai Bahasa
-  const handleAcakMosi = useCallback((bahasaTarget = bahasaPilihan) => {
-    if (allMotions.length === 0) return;
-    const mosiSesuaiBahasa = allMotions.filter(m => m.bahasa === bahasaTarget);
-    if (mosiSesuaiBahasa.length === 0) {
-      setMosiAktif({ 
-        teks: bahasaTarget === 'ar' ? 'لا توجد مواضيع مسجلة لهذه اللغة.' : bahasaTarget === 'en' ? 'No motions registered for this language.' : 'Belum ada mosi terdaftar untuk bahasa ini.', 
-        jenis: 'Kosong',
-        bahasa: bahasaTarget 
-      });
-      return;
-    }
-    const daftarMosiTersedia = mosiSesuaiBahasa.filter(m => m.teks !== mosiAktif?.teks);
-    const mosiTeksPilihan = daftarMosiTersedia.length > 0 ? daftarMosiTersedia : mosiSesuaiBahasa;
-    setMosiAktif(mosiTeksPilihan[Math.floor(Math.random() * mosiTeksPilihan.length)]);
-    setTeksArgumen(''); 
-    setHasilEvaluasi(null); 
-    setErrorMsg('');
-  }, [allMotions, mosiAktif, bahasaPilihan]);
+  // Acak mosi sesuai bahasa
+  const handleAcakMosi = useCallback(
+    (bahasaTarget: Bahasa = bahasaPilihan) => {
+      if (allMotions.length === 0) return;
+      const mosiSesuaiBahasa = allMotions.filter((m) => m.bahasa === bahasaTarget);
+      if (mosiSesuaiBahasa.length === 0) {
+        setMosiAktif({
+          teks: bahasaTarget === 'ar' ? 'لا توجد مواضيع مسجلة لهذه اللغة.' : bahasaTarget === 'en' ? 'No motions registered for this language.' : 'Belum ada mosi terdaftar untuk bahasa ini.',
+          jenis: 'Kosong',
+          bahasa: bahasaTarget,
+        });
+        return;
+      }
+      const tersedia = mosiSesuaiBahasa.filter((m) => m.teks !== mosiAktif?.teks);
+      const pilihan = tersedia.length > 0 ? tersedia : mosiSesuaiBahasa;
+      setMosiAktif(pilihan[Math.floor(Math.random() * pilihan.length)]);
+      setTeksArgumen('');
+      setHasilEvaluasi(null);
+      setErrorMsg('');
+    },
+    [allMotions, mosiAktif, bahasaPilihan]
+  );
 
-  // Handle Perubahan Bahasa Mosi
-  const handleGantiBahasa = (lang: 'id' | 'en' | 'ar') => {
+  const handleGantiBahasa = (lang: Bahasa) => {
     setBahasaPilihan(lang);
     handleAcakMosi(lang);
   };
 
-  // Fitur Speech-to-Text (Dikte Suara)
+  // Dikte suara (Web Speech API)
   const toggleSpeechRecognition = () => {
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-      alert('Browser kamu tidak mendukung Speech Recognition. Harap gunakan Google Chrome.');
+      setErrorMsg('Browser kamu tidak mendukung dikte suara. Gunakan Google Chrome.');
       return;
     }
-
     if (isListening) {
       setIsListening(false);
       return;
     }
-
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const recognition = new SpeechRecognition();
-
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = bahasaPilihan === 'id' ? 'id-ID' : bahasaPilihan === 'en' ? 'en-US' : 'ar-SA';
-
     recognition.onstart = () => setIsListening(true);
     recognition.onend = () => setIsListening(false);
     recognition.onerror = () => setIsListening(false);
-
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (event: any) => {
       const transcript = event.results[0][0].transcript;
       setTeksArgumen((prev) => (prev ? `${prev} ${transcript}` : transcript));
     };
-
     recognition.start();
   };
 
@@ -171,343 +175,281 @@ export default function RuangPraktikPage() {
         const resData = await res.json();
         if (res.ok && resData.data && resData.data.length > 0) {
           setAllMotions(resData.data);
-          const mosiAwal = resData.data.filter((m: any) => m.bahasa === 'id');
+          const mosiAwal = resData.data.filter((m: Mosi) => m.bahasa === 'id');
           setMosiAktif(mosiAwal.length > 0 ? mosiAwal[Math.floor(Math.random() * mosiAwal.length)] : resData.data[0]);
         } else {
-          const fallbackMosi = [
-            { teks: "Dewan ini menyesali tren budaya kerja berlebihan (hustle culture).", jenis: "Mosi Penilaian (Value Motion)", bahasa: "id" },
-            { teks: "This House regrets the glorification of hustle culture.", jenis: "Value Motion", bahasa: "en" },
-            { teks: "هذا المجلس يأسف لانتشار ثقافة العمل المفرط.", jenis: "موقف تقييمي", bahasa: "ar" }
+          const fallbackMosi: Mosi[] = [
+            { teks: 'Dewan ini menyesali tren budaya kerja berlebihan (hustle culture).', jenis: 'Mosi Penilaian (Value Motion)', bahasa: 'id' },
+            { teks: 'This House regrets the glorification of hustle culture.', jenis: 'Value Motion', bahasa: 'en' },
+            { teks: 'هذا المجلس يأسف لانتشار ثقافة العمل المفرط.', jenis: 'موقف تقييمي', bahasa: 'ar' },
           ];
           setAllMotions(fallbackMosi);
           setMosiAktif(fallbackMosi[0]);
         }
       } catch (err) {
-        console.warn("Gagal mengambil mosi dari DB:", err);
+        console.warn('Gagal mengambil mosi dari DB:', err);
       } finally {
         setLoadingMosi(false);
       }
     };
-
     fetchMotionsFromDb();
   }, []);
 
   const handleKirimArgumen = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!teksArgumen.trim()) {
-      alert("Harap ketikkan atau masukan suara kerangka argumen kamu terlebih dahulu!");
+      setErrorMsg('Tulis atau diktekan argumenmu terlebih dahulu.');
       return;
     }
-
     try {
       setLoading(true);
       setErrorMsg('');
       setHasilEvaluasi(null);
-
       const res = await fetch('/api/evaluate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          teks_argumen: teksArgumen,
-          mosi: mosiAktif?.teks,
-          sisi: sisiDipilih,
-          bahasa: bahasaPilihan
-        })
+        body: JSON.stringify({ teks_argumen: teksArgumen, mosi: mosiAktif?.teks, sisi: sisiDipilih, bahasa: bahasaPilihan }),
       });
-
       const resData = await res.json();
       if (!res.ok) throw new Error(resData.error || 'Gagal memproses penilaian AI.');
-
       setHasilEvaluasi(resData.data);
       setWarningMsg(resData.warning || '');
-      setErrorMsg('');
-    } catch (err: any) {
-      console.warn("Detail Log Eror Evaluator:", err.message || err);
+      setTimeout(() => document.getElementById('hasil-evaluasi')?.scrollIntoView({ behavior: 'smooth' }), 100);
+    } catch (err: unknown) {
       setWarningMsg('');
-      setErrorMsg(err.message || 'Terjadi gangguan jaringan dengan Juri AI.');
+      setErrorMsg(err instanceof Error ? err.message : 'Terjadi gangguan jaringan dengan Juri AI.');
     } finally {
       setLoading(false);
     }
   };
 
-  // Helper parsing response feedback
-  let evalData: any = {};
+  // Data hasil evaluasi (format baru eval_data, atau format lama feedback_ai berupa JSON)
+  let evalData: EvalData = {};
   if (hasilEvaluasi) {
     if (hasilEvaluasi.eval_data) {
       evalData = hasilEvaluasi.eval_data;
     } else {
       try {
         evalData = JSON.parse(hasilEvaluasi.feedback_ai);
-      } catch (e) {
+      } catch {
         evalData = { skor_AREL: hasilEvaluasi.skor_AREL, feedback_ai: hasilEvaluasi.feedback_ai };
       }
     }
   }
-
-  const isLayak = typeof evalData.is_layak === 'boolean'
-    ? evalData.is_layak
-    : (evalData.skor_AREL || 0) >= 70;
+  const skor = evalData.skor_AREL || 0;
+  const isLayak = typeof evalData.is_layak === 'boolean' ? evalData.is_layak : skor >= 70;
+  const isArabic = bahasaPilihan === 'ar';
 
   return (
-    <div className="min-h-screen bg-[#F3F3F4] text-[#334F70] p-6 md:p-12 flex flex-col items-center">
-      <div className="max-w-3xl w-full space-y-6">
-        
-        {/* Header Bar */}
-        <div className="border-b border-[#C8D8E8] pb-4 flex justify-between items-center">
-          <div>
-            <h1 className="text-2xl font-black text-[#334F70] tracking-tight">🎙️ Laboratorium Evaluator Debat AI (RAG)</h1>
-            <p className="text-xs text-slate-400 mt-1 font-medium">Uji kekuatan model penalaran AREL kamu secara objektif di sini.</p>
-          </div>
-          <Link href="/dashboard" className="text-xs font-bold text-slate-400 hover:text-[#334F70] transition flex items-center gap-1">
-            🏫 Kembali ke Dasbor
-          </Link>
-        </div>
+    <div className="min-h-screen bg-sand text-ink">
+      <AppNav />
+      <main className="mx-auto max-w-6xl px-5 py-10 md:px-8">
+        <Link href="/dashboard" className="flex w-fit items-center gap-2 text-sm font-extrabold text-muted hover:text-primary">
+          <ArrowLeft size={15} /> Kembali ke dasbor
+        </Link>
 
-        {/* Tab Pilihan 3 Bahasa Mosi */}
-        <div className="flex justify-start">
-          <div className="bg-[#C8D8E8]/50 p-1 rounded-xl flex gap-1 border border-[#C8D8E8]">
-            <button
-              type="button"
-              onClick={() => handleGantiBahasa('id')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-black transition ${
-                bahasaPilihan === 'id' ? 'bg-[#334F70] text-white shadow-xs' : 'text-[#334F70] hover:bg-white/50'
-              }`}
-            >
-              🇮🇩 Indonesia
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGantiBahasa('en')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-black transition ${
-                bahasaPilihan === 'en' ? 'bg-[#334F70] text-white shadow-xs' : 'text-[#334F70] hover:bg-white/50'
-              }`}
-            >
-              🇬🇧 English
-            </button>
-            <button
-              type="button"
-              onClick={() => handleGantiBahasa('ar')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-black transition ${
-                bahasaPilihan === 'ar' ? 'bg-[#334F70] text-white shadow-xs' : 'text-[#334F70] hover:bg-white/50'
-              }`}
-            >
-              🇦🇪 العربية
-            </button>
-          </div>
-        </div>
-
-        {/* Panel Card Mosi */}
-        <div className="bg-[#C8D8E8] p-6 rounded-2xl border border-[#7EA0CF]/30 space-y-4 shadow-md">
-          <div className="flex justify-between items-center">
-            <span className="px-3 py-1 bg-white text-[#334F70] text-xs font-bold rounded-md border border-[#7EA0CF]/20">
-              📌 {mosiAktif?.jenis || 'Mosi Latihan'}
+        <div className="mt-7 grid gap-6 lg:grid-cols-[.8fr_1.2fr]">
+          {/* ── PANEL MOSI ── */}
+          <section className="h-fit rounded-[28px] bg-navy p-7 text-white">
+            <span className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-yellow text-navy"><Sparkles size={25} /></span>
+            <span className="mt-5 inline-flex rounded-full bg-yellow/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-[0.09em] text-yellow">
+              Laboratorium evaluator AI
             </span>
-            <button
-              type="button"
-              onClick={() => handleAcakMosi(bahasaPilihan)}
-              className="text-xs font-black text-[#334F70] hover:text-[#7EA0CF] transition cursor-pointer flex items-center gap-1"
-            >
-              🔄 Acak Mosi Latihan Baru
-            </button>
-          </div>
-          <p className={`text-[#334F70] font-black text-xl leading-relaxed ${bahasaPilihan === 'ar' ? 'text-right font-serif' : 'text-left'}`}>
-            "{mosiAktif?.teks || 'Belum ada mosi terdaftar.'}"
-          </p>
-          <p className="text-[11px] text-slate-500 italic">
-            *Instruksi: Susun struktur kasus tim pro/kontra kamu merujuk pada penalaran logika utuh AREL untuk mosi di atas.
-          </p>
-        </div>
+            <h1 className="mt-4 text-3xl font-extrabold leading-[1.05] tracking-[-0.04em] md:text-4xl">Bedah argumen sebelum masuk arena.</h1>
+            <p className="mt-4 text-sm font-medium leading-6 text-white/70">
+              Evaluator menilai struktur AREL berdasarkan pedoman debat UKM yang diambil melalui RAG.
+            </p>
 
-        {/* Form Input Argumen dengan Tombol Voice Speech-to-Text */}
-        <form onSubmit={handleKirimArgumen} className="space-y-4">
-          <div className="flex justify-between items-center">
-            <label className="text-xs font-bold text-slate-700">
-              Ketikan Struktur Argumen Konstruksi Kasus Kamu:
-            </label>
-            <button
-              type="button"
-              onClick={toggleSpeechRecognition}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
-                isListening
-                  ? 'bg-red-500 text-white border-red-600 animate-pulse'
-                  : 'bg-[#C8D8E8]/60 text-[#334F70] border-[#7EA0CF]/30 hover:bg-[#C8D8E8]'
-              }`}
-            >
-              🎙️ {isListening ? 'Mendengarkan Suara...' : 'Mulai Bicara (Dikte Suara)'}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-bold text-slate-700">Sisi argumen</span>
-            <div className="inline-flex rounded-lg border border-[#C8D8E8] bg-white p-1" role="group" aria-label="Pilih sisi argumen">
-              {(['pro', 'kontra'] as const).map((sisi) => (
+            <div className="mt-6 flex flex-wrap gap-1 rounded-full bg-white/10 p-1" role="group" aria-label="Bahasa mosi dan evaluasi">
+              {LANGS.map(([lang, label]) => (
                 <button
-                  key={sisi}
+                  key={lang}
                   type="button"
-                  aria-pressed={sisiDipilih === sisi}
-                  onClick={() => setSisiDipilih(sisi)}
-                  className={`rounded-md px-4 py-1.5 text-xs font-bold capitalize transition ${
-                    sisiDipilih === sisi ? 'bg-[#334F70] text-white' : 'text-[#334F70] hover:bg-[#C8D8E8]/50'
-                  }`}
+                  aria-pressed={bahasaPilihan === lang}
+                  onClick={() => handleGantiBahasa(lang)}
+                  className={`flex-1 rounded-full px-3 py-2 text-xs font-extrabold transition ${bahasaPilihan === lang ? 'bg-white text-navy' : 'text-white/75 hover:text-white'}`}
                 >
-                  {sisi}
+                  {label}
                 </button>
               ))}
             </div>
-          </div>
 
-          <textarea
-            disabled={loading}
-            value={teksArgumen}
-            onChange={(e) => setTeksArgumen(e.target.value)}
-            dir={bahasaPilihan === 'ar' ? 'rtl' : 'ltr'}
-            placeholder="Contoh: (Assertion) Saya setuju dengan mosi ini karena... (Reasoning) Hubungan sebab-akibatnya adalah... (Evidence) Contoh nyata di status quo..."
-            className="w-full h-48 p-4 bg-white border border-[#C8D8E8] rounded-2xl focus:outline-hidden focus:border-[#7EA0CF] text-[#334F70] font-medium placeholder-slate-400 shadow-sm text-sm leading-relaxed transition"
-          />
+            <div className="mt-5 rounded-[20px] bg-white/10 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-xs font-extrabold uppercase tracking-widest text-yellow">{mosiAktif?.jenis || 'Mosi latihan'}</p>
+                <button
+                  type="button"
+                  onClick={() => handleAcakMosi(bahasaPilihan)}
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-white/25"
+                >
+                  <Shuffle size={12} /> Acak mosi
+                </button>
+              </div>
+              <p dir={isArabic ? 'rtl' : 'ltr'} className={`mt-3 text-lg font-bold leading-7 ${isArabic ? 'text-right' : ''}`}>
+                {loadingMosi ? 'Memuat mosi...' : `“${mosiAktif?.teks || 'Belum ada mosi terdaftar.'}”`}
+              </p>
+            </div>
+          </section>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-4 bg-linear-to-r from-[#7EA0CF] to-[#334F70] hover:opacity-95 text-white font-black rounded-xl shadow-md text-sm transition cursor-pointer disabled:opacity-50"
-          >
-            {loading ? '⏳ Juri AI Sedang Membedah Argumenmu...' : '🚀 Kirim ke Juri AI Evaluator'}
-          </button>
-        </form>
+          {/* ── FORM ARGUMEN ── */}
+          <form onSubmit={handleKirimArgumen} className="rounded-[28px] border border-card-border bg-white p-6 md:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-sm font-extrabold text-navy">Sisi argumen</span>
+              <div className="inline-flex rounded-full bg-neutral-soft p-1" role="group" aria-label="Pilih sisi argumen">
+                {(['pro', 'kontra'] as const).map((sisi) => (
+                  <button
+                    key={sisi}
+                    type="button"
+                    aria-pressed={sisiDipilih === sisi}
+                    onClick={() => setSisiDipilih(sisi)}
+                    className={`rounded-full px-5 py-1.5 text-xs font-extrabold capitalize transition ${sisiDipilih === sisi ? 'bg-primary text-white' : 'text-muted hover:text-navy'}`}
+                  >
+                    {sisi}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {warningMsg && (
-          <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-sm font-medium">
-            ⚠️ {warningMsg}
-          </div>
-        )}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+              <label htmlFor="argumen" className="text-sm font-extrabold text-navy">Argumen kamu</label>
+              <button
+                type="button"
+                onClick={toggleSpeechRecognition}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition ${
+                  isListening ? 'animate-pulse bg-recording text-white' : 'bg-ice text-navy hover:bg-ice-hover'
+                }`}
+              >
+                {isListening ? <Square size={13} /> : <Mic size={13} />} {isListening ? 'Mendengarkan...' : 'Dikte suara'}
+              </button>
+            </div>
+            <textarea
+              id="argumen"
+              disabled={loading}
+              value={teksArgumen}
+              onChange={(e) => setTeksArgumen(e.target.value)}
+              dir={isArabic ? 'rtl' : 'ltr'}
+              placeholder="Mulai dengan posisi yang jelas (Assertion), jelaskan mekanismenya (Reasoning), sertakan bukti (Evidence), lalu hubungkan kembali ke mosi (Link-back)..."
+              className="mt-3 min-h-64 w-full resize-y rounded-[18px] border border-input bg-form-cream p-5 text-sm font-medium leading-6 text-navy outline-none placeholder:text-gray-placeholder focus:border-primary focus:ring-4 focus:ring-cobalt/20 disabled:opacity-60"
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs font-bold text-gray-light">{teksArgumen.length} karakter</span>
+              <Button type="submit" disabled={loading}>
+                {loading ? 'Juri AI sedang membedah...' : 'Kirim ke evaluator'} {!loading && <Send size={15} />}
+              </Button>
+            </div>
+            <div className="mt-4 space-y-3">
+              {warningMsg && <p className="rounded-[16px] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-bold text-warning-text">{warningMsg}</p>}
+              {errorMsg && <Alert>{errorMsg}</Alert>}
+            </div>
+          </form>
+        </div>
 
-        {errorMsg && (
-          <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm font-medium">
-            ⚠️ {errorMsg}
-          </div>
-        )}
-
-        {/* HASIL EVALUASI JURI AI DENGAN BADGE RED/GREEN & BREAKDOWN 4 UNSUR */}
+        {/* ── HASIL EVALUASI ── */}
         {hasilEvaluasi && (
-          <div className="bg-white rounded-2xl border border-[#C8D8E8] overflow-hidden shadow-xl space-y-6 p-6 animate-fadeIn">
-            
-            {/* Header Skor & Status Kelayakan Badge */}
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-[#F3F3F4] pb-5 gap-4">
-              <div className="space-y-2">
-                <h3 className="text-lg font-black text-[#334F70]">
-                  📊 Skor Hasil Analisis Juri AI
-                </h3>
-                <div>
-                  {isLayak ? (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-100 border border-emerald-300 text-emerald-800 text-xs font-black rounded-full shadow-2xs">
-                      🟢 LAYAK (Memenuhi Standar Minim)
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-rose-100 border border-rose-300 text-rose-800 text-xs font-black rounded-full shadow-2xs">
-                      🔴 TIDAK LAYAK (Perlu Perbaikan)
-                    </span>
-                  )}
-                </div>
+          <section id="hasil-evaluasi" className="mt-8 scroll-mt-24 rounded-[28px] border border-card-border bg-white p-6 md:p-8">
+            <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+              <div>
+                <Tag color={isLayak ? P.green : P.orange}>{isLayak ? 'Layak · memenuhi standar' : 'Perlu perbaikan'}</Tag>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-[-0.03em] text-navy">Hasil analisis juri AI</h2>
+                <p className="mt-1 text-sm font-bold text-muted">
+                  Sesi ini memberi <span className="text-orange">+{hasilEvaluasi.xp_diperoleh || 0} XP</span>
+                </p>
               </div>
-
-              <div className={`text-center px-6 py-3 rounded-2xl border ${isLayak ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}`}>
-                <span className={`text-3xl font-black ${isLayak ? 'text-emerald-700' : 'text-rose-700'}`}>
-                  {evalData.skor_AREL || 0}
-                </span>
-                <span className="text-slate-400 text-[10px] font-bold block uppercase tracking-wider mt-0.5">Skor AREL / 100</span>
+              <div
+                className="flex h-28 w-28 shrink-0 flex-col items-center justify-center rounded-full border-[8px] bg-white"
+                style={{ borderColor: isLayak ? P.green : P.pink }}
+              >
+                <span className="text-3xl font-extrabold text-navy">{skor}</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-gray-light">/ 100</span>
               </div>
             </div>
 
-            {/* BREAKDOWN 4 MINI PROGRESS BAR */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-              <span className="text-xs font-bold text-[#334F70] uppercase tracking-wider block mb-2">Rincian Nilai Komponen AREL (Maks 25 / Unsur):</span>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-bold">
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-blue-800">🔹 Assertion (Min. 10):</span>
-                    <span>{evalData.assertion_score || 0} / 25</span>
+            {/* Rincian skor per komponen */}
+            <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {AREL.map(({ key, label, short, min, color }) => {
+                const value = Number(evalData[key] || 0);
+                return (
+                  <div key={key} className="rounded-[18px] bg-sand p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-sm font-extrabold text-navy">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs text-white" style={{ backgroundColor: color }}>{short}</span>
+                        {label}
+                      </span>
+                      <span className="text-sm font-extrabold text-navy">{value}<span className="text-gray-light">/25</span></span>
+                    </div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-panel">
+                      <div className="h-full rounded-full" style={{ width: `${(value / 25) * 100}%`, backgroundColor: color }} />
+                    </div>
+                    <p className="mt-2 text-[11px] font-bold text-gray-light">Minimal {min}</p>
                   </div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-blue-500 h-full rounded-full" style={{ inlineSize: `${((evalData.assertion_score || 0) / 25) * 100}%` }} />
-                  </div>
-                </div>
+                );
+              })}
+            </div>
 
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-amber-800">🔸 Reasoning (Min. 15):</span>
-                    <span>{evalData.reasoning_score || 0} / 25</span>
-                  </div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-amber-500 h-full rounded-full" style={{ inlineSize: `${((evalData.reasoning_score || 0) / 25) * 100}%` }} />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-emerald-800">📊 Evidence (Min. 15):</span>
-                    <span>{evalData.evidence_score || 0} / 25</span>
-                  </div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-emerald-500 h-full rounded-full" style={{ inlineSize: `${((evalData.evidence_score || 0) / 25) * 100}%` }} />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex justify-between">
-                    <span className="text-purple-800">🔗 Link-back (Min. 10):</span>
-                    <span>{evalData.linkback_score || 0} / 25</span>
-                  </div>
-                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                    <div className="bg-purple-500 h-full rounded-full" style={{ inlineSize: `${((evalData.linkback_score || 0) / 25) * 100}%` }} />
-                  </div>
-                </div>
+            {evalData.kesimpulan && (
+              <div className="mt-6 rounded-[18px] bg-navy p-5 text-white">
+                <p className="text-xs font-extrabold uppercase tracking-widest text-yellow">Kesimpulan</p>
+                <p dir={isArabic ? 'rtl' : 'ltr'} className="mt-2 text-sm font-medium leading-6 text-white/85">{evalData.kesimpulan}</p>
               </div>
-            </div>
-
-            {/* Bonus XP */}
-            <div className="p-3.5 bg-[#F2EBC3]/60 border border-amber-300/50 rounded-xl flex items-center justify-between text-xs text-[#334F70] font-bold">
-              <span>✨ Perolehan Pengalaman dari Sesi Latihan Ini:</span>
-              <span className="font-black bg-[#334F70] text-white px-2.5 py-1 rounded-md">+{hasilEvaluasi.xp_diperoleh || 0} XP</span>
-            </div>
+            )}
 
             {(evalData.analisis_struktur || evalData.analisis_substansi) && (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
                 {evalData.analisis_struktur && (
-                  <section className="rounded-xl border border-[#C8D8E8] bg-[#F3F3F4] p-4 space-y-2">
-                    <h4 className="text-xs font-black uppercase text-[#334F70]">Analisis Struktur AREL</h4>
-                    <p className="text-sm leading-relaxed text-slate-700">{evalData.analisis_struktur}</p>
-                  </section>
+                  <div className="rounded-[18px] border border-card-border p-5">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-cobalt">Analisis struktur AREL</p>
+                    <p className="mt-2 text-sm font-medium leading-6 text-muted-dark">{evalData.analisis_struktur}</p>
+                  </div>
                 )}
                 {evalData.analisis_substansi && (
-                  <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-2">
-                    <h4 className="text-xs font-black uppercase text-amber-900">Analisis Substansi Mosi</h4>
-                    <p className="text-sm leading-relaxed text-slate-700">{evalData.analisis_substansi}</p>
-                  </section>
+                  <div className="rounded-[18px] border border-card-border p-5">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-primary">Analisis substansi mosi</p>
+                    <p className="mt-2 text-sm font-medium leading-6 text-muted-dark">{evalData.analisis_substansi}</p>
+                  </div>
                 )}
+              </div>
+            )}
+
+            {Array.isArray(evalData.fallacy_terdeteksi) && evalData.fallacy_terdeteksi.length > 0 && (
+              <div className="mt-4 rounded-[18px] border border-error-border bg-error-bg p-5">
+                <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-error-text"><AlertTriangle size={14} /> Kesesatan logika terdeteksi</p>
+                <ul className="mt-3 space-y-3">
+                  {evalData.fallacy_terdeteksi.map((f, i) => (
+                    <li key={i} className="text-sm leading-6 text-muted-dark">
+                      <b className="text-navy">{f.jenis}</b>
+                      {f.kutipan && <> — <i>“{f.kutipan}”</i></>}
+                      {f.penjelasan && <span className="block">{f.penjelasan}</span>}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
 
             {Array.isArray(evalData.klaim_perlu_verifikasi) && evalData.klaim_perlu_verifikasi.length > 0 && (
-              <section className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 space-y-2">
-                <h4 className="text-xs font-black uppercase text-rose-900">Klaim yang Perlu Verifikasi Sumber</h4>
-                <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-slate-700">
-                  {evalData.klaim_perlu_verifikasi.map((claim: string, index: number) => <li key={index}>{claim}</li>)}
+              <div className="mt-4 rounded-[18px] border border-warning-border bg-warning-bg p-5">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-warning-text">Klaim yang perlu verifikasi sumber</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-dark">
+                  {evalData.klaim_perlu_verifikasi.map((claim, i) => <li key={i}>{claim}</li>)}
                 </ul>
-              </section>
+              </div>
             )}
 
-            {/* Konten Ulasan AREL */}
-            <div className="space-y-3">
-              <h4 className="text-sm font-black text-[#334F70] flex items-center gap-1.5">
-                <span>📝</span> Lembar Umpan Balik Akademik (Ulasan AREL):
-              </h4>
+            <h3 className="mt-8 text-xl font-extrabold text-navy">Lembar umpan balik AREL</h3>
+            <div className="mt-4">
               <FormattedFeedback text={evalData.feedback_ai || ''} />
             </div>
 
-          </div>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Button variant="secondary" onClick={() => { setTeksArgumen(''); setHasilEvaluasi(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+                Tulis argumen baru
+              </Button>
+              <Link href="/dashboard/notes" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold text-navy hover:bg-ice">
+                Simpan pelajaran ke buku catatan →
+              </Link>
+            </div>
+          </section>
         )}
-
-      </div>
+      </main>
     </div>
   );
 }
