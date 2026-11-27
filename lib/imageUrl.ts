@@ -4,6 +4,18 @@ export function normalizeImageUrl(value: unknown): ImageUrlResult {
   if (typeof value !== 'string' || value.trim() === '') return { url: null };
 
   const imageUrl = value.trim();
+
+  // Path lokal dari folder public, contoh: /images/hero.jpg
+  if (imageUrl.startsWith('/') && !imageUrl.startsWith('//')) {
+    const isSafePath = !/\.\.|\\|\s/.test(imageUrl);
+    const isImageFile = /\.(jpe?g|png|webp|gif)$/i.test(imageUrl);
+    if (isSafePath && isImageFile) return { url: imageUrl };
+    return {
+      url: null,
+      error: 'Path lokal harus diawali / dan berakhiran .jpg, .jpeg, .png, .webp, atau .gif (contoh: /images/hero.jpg).',
+    };
+  }
+
   let parsedUrl: URL;
 
   try {

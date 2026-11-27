@@ -463,7 +463,7 @@ export default function AdminLandingPage() {
                 Total anggota, prestasi, dan lomba dihitung otomatis dari akun pengguna aktif, data capaian prestasi, dan data lomba yang tersimpan. Angka tersebut tidak perlu diubah manual.
               </p>
               <p className="text-xs leading-relaxed text-slate-500">
-                Link Google Drive dikonversi otomatis. Untuk situs lain, gunakan URL langsung ke file gambar (HTTP/HTTPS), bukan link halaman album atau pratinjau.
+                Link https (termasuk Google Drive) atau path lokal dari folder public, contoh: /images/hero.jpg. Foto lokal disimpan di folder public/images. Link Google Drive dikonversi otomatis; situs lain perlu URL langsung ke file gambar, bukan link album atau halaman pratinjau.
               </p>
 
               <div>
@@ -474,7 +474,7 @@ export default function AdminLandingPage() {
                   type="text"
                   value={heroImg}
                   onChange={(e) => setHeroImg(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
+                  placeholder="https://drive.google.com/file/d/... atau /images/hero.jpg"
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
               </div>
@@ -487,7 +487,7 @@ export default function AdminLandingPage() {
                   type="text"
                   value={groupImg}
                   onChange={(e) => setGroupImg(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
+                  placeholder="https://drive.google.com/file/d/... atau /images/hero.jpg"
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
               </div>
@@ -500,7 +500,7 @@ export default function AdminLandingPage() {
                   type="text"
                   value={aboutImg}
                   onChange={(e) => setAboutImg(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
+                  placeholder="https://drive.google.com/file/d/... atau /images/hero.jpg"
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
               </div>
@@ -513,7 +513,7 @@ export default function AdminLandingPage() {
                   type="text"
                   value={ctaImg}
                   onChange={(e) => setCtaImg(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
+                  placeholder="https://drive.google.com/file/d/... atau /images/hero.jpg"
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
               </div>
@@ -718,7 +718,7 @@ export default function AdminLandingPage() {
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Masukkan satu URL gambar per baris. Link Google Drive dikonversi otomatis; situs lain perlu URL langsung ke file gambar (HTTP/HTTPS).
+                  Masukkan satu foto per baris: link https (termasuk Google Drive) atau path lokal dari folder public, contoh: /images/hero.jpg. Foto lokal disimpan di folder public/images.
                 </p>
               </div>
 
@@ -876,11 +876,11 @@ export default function AdminLandingPage() {
                   type="text"
                   value={imgPrestasi}
                   onChange={(e) => setImgPrestasi(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
+                  placeholder="https://drive.google.com/file/d/... atau /images/hero.jpg"
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Link Google Drive dikonversi otomatis. Untuk situs lain, gunakan URL langsung ke file gambar (HTTP/HTTPS), bukan link album atau halaman pratinjau.
+                  Link https (termasuk Google Drive) atau path lokal dari folder public, contoh: /images/hero.jpg. Foto lokal disimpan di folder public/images. Link Google Drive dikonversi otomatis; situs lain perlu URL langsung ke file gambar, bukan link album atau halaman pratinjau.
                 </p>
               </div>
 
@@ -1008,11 +1008,11 @@ export default function AdminLandingPage() {
                   type="text"
                   value={imgLomba}
                   onChange={(e) => setImgLomba(e.target.value)}
-                  placeholder="https://drive.google.com/file/d/..."
+                  placeholder="https://drive.google.com/file/d/... atau /images/hero.jpg"
                   className="w-full p-3 bg-[#F3F3F4] border border-[#C8D8E8] rounded-xl text-sm font-medium transition"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Link Google Drive dikonversi otomatis. Untuk situs lain, gunakan URL langsung ke file gambar (HTTP/HTTPS), bukan link album atau halaman pratinjau.
+                  Link https (termasuk Google Drive) atau path lokal dari folder public, contoh: /images/hero.jpg. Foto lokal disimpan di folder public/images. Link Google Drive dikonversi otomatis; situs lain perlu URL langsung ke file gambar, bukan link album atau halaman pratinjau.
                 </p>
               </div>
 
