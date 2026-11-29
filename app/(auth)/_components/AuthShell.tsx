@@ -4,8 +4,8 @@ import { ArrowLeft } from 'lucide-react';
 import { BrandWord, P, Tag } from '@/components/muna/ui';
 
 const PHOTO = {
-  login: 'https://images.unsplash.com/photo-1660796046943-ae52067e019f?fit=max&fm=jpg&q=80&w=1400',
-  register: 'https://images.unsplash.com/photo-1569617084133-26942bb441f2?fit=max&fm=jpg&q=80&w=1400',
+  login: '/images/cta.jpg',
+  register: '/images/tim.png',
 };
 
 // Kerangka halaman masuk & daftar: panel foto di kiri, formulir di kanan

@@ -110,13 +110,14 @@ function getBeritaImages(value?: string | null) {
 
 // Gambar cadangan bila admin belum mengunggah foto
 const IMG = {
-  hero: 'https://images.unsplash.com/photo-1660795308754-4c6422baf2f6?fit=max&fm=jpg&q=80&w=1400',
-  about: 'https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?fit=max&fm=jpg&q=80&w=1080',
-  group: 'https://images.unsplash.com/photo-1569617084133-26942bb441f2?fit=max&fm=jpg&q=80&w=1080',
-  speaking: 'https://images.unsplash.com/photo-1660796046943-ae52067e019f?fit=max&fm=jpg&q=80&w=1080',
-  mic: 'https://images.unsplash.com/photo-1660795939433-c1964528c485?fit=max&fm=jpg&q=80&w=1080',
+  hero: '/images/hero.jpg',
+  about: '/images/abtus.png',
+  group: '/images/tim.png',
+  speaking: '/images/hero.jpg',
+  mic: '/images/lomba-default.JPG',
   trophy: 'https://images.unsplash.com/photo-1578269174936-2709b6aeb913?fit=max&fm=jpg&q=80&w=1080',
-  lecture: 'https://images.unsplash.com/photo-1778876088510-84d7d8defaaa?fit=max&fm=jpg&q=80&w=1080',
+  lecture: '/images/cta.jpg',
+  lomba: '/images/lomba-default.JPG',
 };
 
 const NAV = [
@@ -320,7 +321,7 @@ export default function LandingPage() {
               {PROGRAMS.map(({ num, title, body, icon: Icon, img, color }) => (
                 <article key={title} className="group overflow-hidden rounded-[22px] border border-line bg-white shadow-card transition hover:-translate-y-2">
                   <div className="relative h-40 overflow-hidden">
-                    <img src={img} alt="" className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                    <img src={img} alt="" className="h-full w-full object-cover object-[center_30%] transition duration-500 group-hover:scale-105" />
                     <span className="absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ backgroundColor: color }}>{num}</span>
                     <span className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-white text-navy shadow"><Icon size={18} /></span>
                   </div>
@@ -497,7 +498,7 @@ export default function LandingPage() {
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {lomba.map((l) => (
                     <article key={l.id_lomba} className="group relative h-64 overflow-hidden rounded-[24px]">
-                      <img src={l.img_url || IMG.mic} alt={l.nama} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" />
+                      <img src={l.img_url || IMG.lomba} alt={l.nama} className="h-full w-full object-cover object-[center_30%] transition duration-500 group-hover:scale-105" />
                       <div className="absolute inset-0 bg-gradient-to-t from-navy via-navy/35 to-transparent" />
                       <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                         <span className="rounded-full bg-orange px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider">{l.level}</span>

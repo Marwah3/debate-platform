@@ -21,7 +21,7 @@ type Modul = {
   is_unlocked: boolean;
 };
 
-const LAB_PHOTO = 'https://images.unsplash.com/photo-1660796046943-ae52067e019f?fit=max&fm=jpg&q=80&w=1080';
+const LAB_PHOTO = '/images/hero.jpg';
 
 export default function DashboardPage() {
   const router = useRouter();
